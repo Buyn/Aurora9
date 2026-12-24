@@ -118,8 +118,16 @@ function buildBridgeRoom(): string {
     <a-entity position="-5.85 0 1.6" rotation="0 90 0"
       bulkhead-portal="target: hydroponics; from: bridge; accent: #34d399"></a-entity>
 
-    <!-- Suggested Threshold & Vantage Teleport Pads -->
-    <a-entity position="0 0 0.3" teleport-pad="accent: #38bdf8"></a-entity>
+    <!-- Magnetic Seating Teleport Points: Pilot Chair, Navigator Chair & Central Captain's Chair -->
+    <a-entity position="-1.05 0.55 -0.85" rotation="0 0 0"
+      teleport-pad="accent: #38bdf8; seat: true; seatOffsetY: -0.34; radius: 0.25; snapRadius: 0.92; useFaceYaw: true"></a-entity>
+    <a-entity position="1.05 0.55 -0.85" rotation="0 0 0"
+      teleport-pad="accent: #38bdf8; seat: true; seatOffsetY: -0.34; radius: 0.25; snapRadius: 0.92; useFaceYaw: true"></a-entity>
+    <a-entity position="0 0.63 0.95" rotation="0 0 0"
+      teleport-pad="accent: #fde047; seat: true; seatOffsetY: -0.26; radius: 0.28; snapRadius: 1.05; useFaceYaw: true"></a-entity>
+
+    <!-- Suggested Threshold & Vantage Magnetic Teleport Pads -->
+    <a-entity position="0 0 2.55" teleport-pad="accent: #38bdf8; snapRadius: 0.95"></a-entity>
     <a-entity position="-4.2 0 1.6" teleport-pad="accent: #34d399"></a-entity>
     <a-entity position="4.2 0 1.6" teleport-pad="accent: #818cf8"></a-entity>
     <a-entity position="0 0 4.1" teleport-pad="accent: #60a5fa"></a-entity>
@@ -313,7 +321,7 @@ function buildHydroponicsRoom(): string {
     <!-- ZONE 3: Зона леса — 16 Sculpted Multi-Tone Trees Placed Flush on Terrain -->
     ${treeMarkup}
 
-    <!-- ZONE 4: Зона холмов — Scenic Summit Overlook Bench (y = +2.65m!) -->
+    <!-- ZONE 4: Зона холмов — Scenic Summit Overlook Bench (y = +2.65m!) with Seated Teleport Pads -->
     <a-entity position="-8.4 ${hilltopY.toFixed(2)} 7.0" rotation="0 132 0">
       <a-box position="0 0.36 0" width="2.4" height="0.1" depth="0.62"
         material="color: #7c5233; roughness: 0.72; metalness: 0.08"></a-box>
@@ -321,6 +329,24 @@ function buildHydroponicsRoom(): string {
         material="color: #243245; metalness: 0.65; roughness: 0.4"></a-box>
       <a-box position="0.95 0.18 0" width="0.14" height="0.36" depth="0.52"
         material="color: #243245; metalness: 0.65; roughness: 0.4"></a-box>
+      <a-entity position="-0.58 0.42 0" rotation="0 180 0"
+        teleport-pad="accent: #34d399; seat: true; seatOffsetY: -0.34; radius: 0.25; snapRadius: 0.85; useFaceYaw: true"></a-entity>
+      <a-entity position="0.58 0.42 0" rotation="0 180 0"
+        teleport-pad="accent: #34d399; seat: true; seatOffsetY: -0.34; radius: 0.25; snapRadius: 0.85; useFaceYaw: true"></a-entity>
+    </a-entity>
+
+    <!-- Lakeside Park Bench Overlooking the Water Lagoon with Seated Teleport Pads -->
+    <a-entity position="${pt(6.8, 1.1)}" rotation="0 138 0">
+      <a-box position="0 0.36 0" width="2.2" height="0.1" depth="0.6"
+        material="color: #7c5233; roughness: 0.72; metalness: 0.08"></a-box>
+      <a-box position="-0.85 0.18 0" width="0.14" height="0.36" depth="0.5"
+        material="color: #243245; metalness: 0.65; roughness: 0.4"></a-box>
+      <a-box position="0.85 0.18 0" width="0.14" height="0.36" depth="0.5"
+        material="color: #243245; metalness: 0.65; roughness: 0.4"></a-box>
+      <a-entity position="-0.54 0.42 0" rotation="0 0 0"
+        teleport-pad="accent: #38bdf8; seat: true; seatOffsetY: -0.34; radius: 0.24; snapRadius: 0.82; useFaceYaw: true"></a-entity>
+      <a-entity position="0.54 0.42 0" rotation="0 0 0"
+        teleport-pad="accent: #38bdf8; seat: true; seatOffsetY: -0.34; radius: 0.24; snapRadius: 0.82; useFaceYaw: true"></a-entity>
     </a-entity>
 
     <!-- Park Zone Wayfinding Signposts Placed Flush on Terrain -->
@@ -359,7 +385,7 @@ function buildHydroponicsRoom(): string {
     <a-entity position="0 ${bridgeMidY.toFixed(2)} 4.4" teleport-pad="accent: #38bdf8"></a-entity>
     <a-entity position="${pt(4.6, -5.8, 0.02)}" teleport-pad="accent: #eab308"></a-entity>
     <a-entity position="${pt(-6.8, -4.6, 0.02)}" teleport-pad="accent: #22c55e"></a-entity>
-    <a-entity position="${pt(-7.2, 6.4, 0.02)}" teleport-pad="accent: #34d399"></a-entity>
+    <a-entity position="${pt(-6.4, 5.1, 0.02)}" teleport-pad="accent: #34d399"></a-entity>
   `;
 }
 
@@ -427,11 +453,23 @@ function buildObservatoryRoom(): string {
     <a-sphere position="0 0.7 0" scale="1 0.66 1" radius="5.92" phi-start="90" phi-length="180" theta-length="90"
       material="color: #93c5fd; opacity: 0.08; transparent: true; side: back; depthWrite: false"></a-sphere>
 
-    <!-- Curved Observation Benches Inside East Dome -->
-    <a-box position="3.6 0.34 -2.8" rotation="0 -42 0" width="2.2" height="0.46" depth="0.68"
-      material="color: #253348; metalness: 0.45; roughness: 0.55"></a-box>
-    <a-box position="3.6 0.34 2.8" rotation="0 42 0" width="2.2" height="0.46" depth="0.68"
-      material="color: #253348; metalness: 0.45; roughness: 0.55"></a-box>
+    <!-- Curved Observation Benches Inside East Dome with Seated Magnetic Teleport Pads -->
+    <a-entity position="3.6 0 -2.8" rotation="0 -42 0">
+      <a-box position="0 0.34 0" width="2.2" height="0.46" depth="0.68"
+        material="color: #253348; metalness: 0.45; roughness: 0.55"></a-box>
+      <a-entity position="-0.55 0.58 0" rotation="0 0 0"
+        teleport-pad="accent: #818cf8; seat: true; seatOffsetY: -0.34; radius: 0.25; snapRadius: 0.85; useFaceYaw: true"></a-entity>
+      <a-entity position="0.55 0.58 0" rotation="0 0 0"
+        teleport-pad="accent: #818cf8; seat: true; seatOffsetY: -0.34; radius: 0.25; snapRadius: 0.85; useFaceYaw: true"></a-entity>
+    </a-entity>
+    <a-entity position="3.6 0 2.8" rotation="0 42 0">
+      <a-box position="0 0.34 0" width="2.2" height="0.46" depth="0.68"
+        material="color: #253348; metalness: 0.45; roughness: 0.55"></a-box>
+      <a-entity position="-0.55 0.58 0" rotation="0 0 0"
+        teleport-pad="accent: #818cf8; seat: true; seatOffsetY: -0.34; radius: 0.25; snapRadius: 0.85; useFaceYaw: true"></a-entity>
+      <a-entity position="0.55 0.58 0" rotation="0 0 0"
+        teleport-pad="accent: #818cf8; seat: true; seatOffsetY: -0.34; radius: 0.25; snapRadius: 0.85; useFaceYaw: true"></a-entity>
+    </a-entity>
 
     <!-- Hero Centerpiece: Interactive Holographic Star Orrery -->
     <a-entity position="0.45 0 0" star-orrery></a-entity>
@@ -499,16 +537,37 @@ function buildLoungeRoom(): string {
     <a-entity position="0 0 -2.1" hull-rib-arch="width: 11.1; height: 4.3; accent: #fbbf24"></a-entity>
     <a-entity position="0 0 2.4" hull-rib-arch="width: 11.1; height: 4.3; accent: #fbbf24"></a-entity>
 
-    <!-- Hero Centerpiece: North Galley Counter & Live Real-Time Beverage Synthesizer -->
-    <a-entity position="0.5 0 -4.25" galley-counter></a-entity>
+    <!-- Hero Centerpiece: North Galley Counter & Live Real-Time Beverage Synthesizer + 3 Seated Bar Stools -->
+    <a-entity position="0.5 0 -4.25" galley-counter>
+      <a-entity position="-1.4 0.76 0.88" rotation="0 0 0"
+        teleport-pad="accent: #fbbf24; seat: true; seatOffsetY: -0.18; radius: 0.21; snapRadius: 0.75; useFaceYaw: true"></a-entity>
+      <a-entity position="0 0.76 0.88" rotation="0 0 0"
+        teleport-pad="accent: #fbbf24; seat: true; seatOffsetY: -0.18; radius: 0.21; snapRadius: 0.75; useFaceYaw: true"></a-entity>
+      <a-entity position="1.4 0.76 0.88" rotation="0 0 0"
+        teleport-pad="accent: #fbbf24; seat: true; seatOffsetY: -0.18; radius: 0.21; snapRadius: 0.75; useFaceYaw: true"></a-entity>
+    </a-entity>
     <a-entity id="galleyMenuScreen" position="0.5 2.42 -5.34"
       console-display="channel: galley; title: КАМБУЗ · СИНТЕЗАТОР; accent: #fbbf24; graph: bars; width: 2.2; height: 1.2"></a-entity>
     <a-entity position="0.5 1.12 -3.55" rotation="-24 0 0"
       ship-switch="event: ship-brew-drink; label: НОВЫЙ НАПИТОК; accent: #fbbf24"></a-entity>
 
-    <!-- Two Cozy Social Lounge Booths & Tables -->
-    <a-entity position="1.9 0 0.3" rotation="0 -25 0" lounge-booth></a-entity>
-    <a-entity position="-1.6 0 2.2" rotation="0 25 0" lounge-booth></a-entity>
+    <!-- Two Cozy Social Lounge Booths & Tables with Seated Magnetic Teleport Pads (Sofa Left/Right + Armchair) -->
+    <a-entity position="1.9 0 0.3" rotation="0 -25 0" lounge-booth>
+      <a-entity position="-0.56 0.48 -1.12" rotation="0 180 0"
+        teleport-pad="accent: #fbbf24; seat: true; seatOffsetY: -0.38; radius: 0.24; snapRadius: 0.76; useFaceYaw: true"></a-entity>
+      <a-entity position="0.56 0.48 -1.12" rotation="0 180 0"
+        teleport-pad="accent: #fbbf24; seat: true; seatOffsetY: -0.38; radius: 0.24; snapRadius: 0.76; useFaceYaw: true"></a-entity>
+      <a-entity position="0 0.45 1.12" rotation="0 0 0"
+        teleport-pad="accent: #fbbf24; seat: true; seatOffsetY: -0.38; radius: 0.24; snapRadius: 0.82; useFaceYaw: true"></a-entity>
+    </a-entity>
+    <a-entity position="-1.6 0 2.2" rotation="0 25 0" lounge-booth>
+      <a-entity position="-0.56 0.48 -1.12" rotation="0 180 0"
+        teleport-pad="accent: #fbbf24; seat: true; seatOffsetY: -0.38; radius: 0.24; snapRadius: 0.76; useFaceYaw: true"></a-entity>
+      <a-entity position="0.56 0.48 -1.12" rotation="0 180 0"
+        teleport-pad="accent: #fbbf24; seat: true; seatOffsetY: -0.38; radius: 0.24; snapRadius: 0.76; useFaceYaw: true"></a-entity>
+      <a-entity position="0 0.45 1.12" rotation="0 0 0"
+        teleport-pad="accent: #fbbf24; seat: true; seatOffsetY: -0.38; radius: 0.24; snapRadius: 0.82; useFaceYaw: true"></a-entity>
+    </a-entity>
 
     <!-- Decorative Corner Potted Tree From Hydroponics -->
     <a-entity position="4.55 0 -4.35" garden-tree="scale: 0.56; tint: #22c55e"></a-entity>
@@ -523,9 +582,9 @@ function buildLoungeRoom(): string {
     <a-entity position="0.4 0 5.3" rotation="0 180 0"
       bulkhead-portal="target: cryobay; from: lounge; accent: #22d3ee"></a-entity>
 
-    <!-- Suggested Threshold & Galley Teleport Pads -->
+    <!-- Suggested Threshold & Galley Magnetic Teleport Pads -->
     <a-entity position="-4.1 0 -0.6" teleport-pad="accent: #60a5fa"></a-entity>
-    <a-entity position="0.5 0 -2.35" teleport-pad="accent: #fbbf24"></a-entity>
+    <a-entity position="0.5 0 -2.05" teleport-pad="accent: #fbbf24; snapRadius: 0.85"></a-entity>
     <a-entity position="0.4 0 3.9" teleport-pad="accent: #22d3ee"></a-entity>
   `;
 }

@@ -37,7 +37,7 @@ export function ControlsModal({ onClose }: ControlsModalProps) {
             <dl className="mt-2.5 space-y-2 text-slate-300">
               <div className="flex items-baseline justify-between gap-4 border-b border-slate-800/80 pb-2">
                 <dt className="text-slate-400">Стик вперёд → отпустить</dt>
-                <dd className="text-right font-medium text-white">Свободная дуговая телепортация в любую точку пола</dd>
+                <dd className="text-right font-medium text-white">Телепортация с прилипанием к точкам и сиденьям</dd>
               </div>
               <div className="flex items-baseline justify-between gap-4 border-b border-slate-800/80 pb-2">
                 <dt className="text-slate-400">Правый стик влево / вправо</dt>
@@ -45,7 +45,7 @@ export function ControlsModal({ onClose }: ControlsModalProps) {
               </div>
               <div className="flex items-baseline justify-between gap-4 border-b border-slate-800/80 pb-2">
                 <dt className="text-slate-400">Лазер и курок (Trigger)</dt>
-                <dd className="text-right font-medium text-white">Открытие шлюзовых дверей вблизи, пульты и кнопки</dd>
+                <dd className="text-right font-medium text-white">Диалоги с экипажем, шлюзовые двери вблизи и пульты</dd>
               </div>
               <div className="flex items-baseline justify-between gap-4">
                 <dt className="text-slate-400">Переход между отсеками</dt>
@@ -58,8 +58,8 @@ export function ControlsModal({ onClose }: ControlsModalProps) {
             <h3 className="font-semibold text-amber-300">Компьютер (предпросмотр)</h3>
             <dl className="mt-2.5 space-y-2 text-slate-300">
               <div className="flex items-baseline justify-between gap-4 border-b border-slate-800/80 pb-2">
-                <dt className="text-slate-400">Клик по любой точке пола</dt>
-                <dd className="text-right font-medium text-white">Свободная телепортация в выбранную точку</dd>
+                <dt className="text-slate-400">Клик по полу, точке или креслу</dt>
+                <dd className="text-right font-medium text-white">Телепортация с магнитным прилипанием и посадкой</dd>
               </div>
               <div className="flex items-baseline justify-between gap-4 border-b border-slate-800/80 pb-2">
                 <dt className="text-slate-400">Зажатая ЛКМ + мышь</dt>

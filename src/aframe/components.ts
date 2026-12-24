@@ -116,6 +116,8 @@ export function registerShipAFrameComponents() {
 
   const AFRAME = window.AFRAME;
   const THREE = AFRAME.THREE;
+  // Live registry of all active teleport pads in the currently mounted room (used for magnetic cursor snapping)
+  const activeTeleportPads = new Set<any>();
 
   // 1. Studio PBR Environment & Renderer calibration (also supports live fog switching on room swap)
   AFRAME.registerComponent('ship-environment', {
@@ -301,7 +303,7 @@ export function registerShipAFrameComponents() {
     },
   });
 
-  // 4. Oculus Quest Parabolic Arc Free Teleportation + Desktop Click-Floor Free Teleportation
+  // 4. Oculus Quest Parabolic Arc Free Teleportation + Magnetic Teleport Pad Snapping + Desktop Free/Seated Teleport
   AFRAME.registerComponent('quest-teleport', {
     schema: {
       roomId: { type: 'string', default: 'bridge' },
@@ -313,6 +315,9 @@ export function registerShipAFrameComponents() {
       this.snapReady = true;
       this.arcValid = false;
       this.arcLanding = new THREE.Vector3();
+      this.snappedPad = null as any;
+      this.directHoveredPad = null as any;
+      this.lockedPadVisual = null as any;
       this.blinkTimer = 0;
 
       // Pre-allocated vectors (zero GC in tick)
@@ -321,6 +326,9 @@ export function registerShipAFrameComponents() {
       this._quat = new THREE.Quaternion();
       this._pt = new THREE.Vector3();
       this._camLocalPos = new THREE.Vector3();
+      this._padPos = new THREE.Vector3();
+      this._snappedPos = new THREE.Vector3();
+      this._arcSamples = Array.from({ length: 32 }, () => new THREE.Vector3());
 
       // Build 3D Subtle-Arc (10% Curve) + Floor Target Reticle in world space (attached to scene)
       const ARC_STEPS = 32;
@@ -337,7 +345,7 @@ export function registerShipAFrameComponents() {
       this.arcLine.frustumCulled = false;
       this.arcLine.visible = false;
 
-      // Landing Ring Reticle on Floor
+      // Landing Ring Reticle on Floor / Snapped Pad
       const reticleGroup = new THREE.Group();
       this.reticleMat = new THREE.MeshBasicMaterial({
         color: 0x38bdf8,
@@ -363,15 +371,16 @@ export function registerShipAFrameComponents() {
       inner.position.y = 0.032;
       reticleGroup.add(inner);
 
+      this.beamMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
       const beam = new THREE.Mesh(
         new THREE.CylinderGeometry(0.025, 0.28, 0.55, 20, 1, true),
-        new THREE.MeshBasicMaterial({
-          color: 0x38bdf8,
-          transparent: true,
-          opacity: 0.22,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        })
+        this.beamMat
       );
       beam.position.y = 0.3;
       reticleGroup.add(beam);
@@ -388,41 +397,133 @@ export function registerShipAFrameComponents() {
       if (this.el.sceneEl?.hasLoaded) mountVisuals();
       else this.el.sceneEl?.addEventListener('loaded', mountVisuals, { once: true });
 
-      // Instant comfort-blink teleport helper with exact 3D terrain elevation support
-      this.executeTeleport = (targetX: number, targetZ: number) => {
-        const currentRoom = this.data.roomId as RoomId;
-        if (!isPointWalkable(currentRoom, targetX, targetZ)) return;
+      // Update magnet-lock visual state across active teleport pads
+      this.setLockedPadVisual = (nextPad: any | null) => {
+        if (this.lockedPadVisual === nextPad) return;
+        if (this.lockedPadVisual && typeof this.lockedPadVisual.setMagnetLocked === 'function') {
+          this.lockedPadVisual.setMagnetLocked(false);
+        }
+        this.lockedPadVisual = nextPad;
+        if (nextPad && typeof nextPad.setMagnetLocked === 'function') {
+          nextPad.setMagnetLocked(true);
+          shipAudio.playSnapTick(Boolean(nextPad.data?.seat));
+        }
+      };
 
-        const targetY = getRoomFloorHeight(currentRoom, targetX, targetZ);
+      // Find nearest magnetic teleport pad to a ground/cursor point (2D horizontal proximity)
+      this.findMagneticPadNearPoint = (x: number, z: number) => {
+        let bestPad: any = null;
+        let bestDist = Infinity;
+        activeTeleportPads.forEach((pad) => {
+          if (!pad?.el?.object3D) return;
+          pad.getWorldPos(this._padPos);
+          const dist = Math.hypot(x - this._padPos.x, z - this._padPos.z);
+          const snapR = pad.data?.snapRadius ?? 1.15;
+          if (dist <= snapR && dist < bestDist) {
+            bestDist = dist;
+            bestPad = pad;
+          }
+        });
+        return bestPad;
+      };
+
+      // Find nearest magnetic teleport pad in VR (checks both landing proximity AND 3D proximity to the arc beam for elevated chairs/stools)
+      this.findMagneticPadForArc = (landX: number, landZ: number, sampleCount: number) => {
+        let bestPad: any = null;
+        let bestScore = Infinity;
+        activeTeleportPads.forEach((pad) => {
+          if (!pad?.el?.object3D) return;
+          pad.getWorldPos(this._padPos);
+          const snapR = pad.data?.snapRadius ?? 1.15;
+
+          const landDist = Math.hypot(landX - this._padPos.x, landZ - this._padPos.z);
+          let minArcDist = Infinity;
+          // Skip very start of beam right next to hand so nearby pads behind/beside hand don't steal aim
+          const startIdx = Math.min(4, sampleCount - 1);
+          for (let i = startIdx; i < sampleCount; i++) {
+            const d3 = this._arcSamples[i].distanceTo(this._padPos);
+            if (d3 < minArcDist) minArcDist = d3;
+          }
+
+          // Seat pads slightly above floor benefit strongly from 3D beam proximity
+          const score = Math.min(landDist, minArcDist * 1.08);
+          if (score <= snapR && score < bestScore) {
+            bestScore = score;
+            bestPad = pad;
+          }
+        });
+        return bestPad;
+      };
+
+      // Instant comfort-blink teleport helper with exact 3D terrain elevation + seated posture support
+      this.executeTeleport = (targetX: number, targetZ: number, snappedPad: any = null) => {
+        const currentRoom = this.data.roomId as RoomId;
+        let destX = targetX;
+        let destZ = targetZ;
+        let seatOffsetY = 0;
+        let targetFaceYaw: number | null = null;
+
+        if (snappedPad && snappedPad.el?.object3D) {
+          snappedPad.getWorldPos(this._snappedPos);
+          destX = this._snappedPos.x;
+          destZ = this._snappedPos.z;
+          if (snappedPad.data?.seat) {
+            seatOffsetY = snappedPad.data.seatOffsetY ?? -0.35;
+            if (snappedPad.data.useFaceYaw) {
+              targetFaceYaw = snappedPad.getWorldFaceYaw();
+            }
+          }
+        } else if (!isPointWalkable(currentRoom, destX, destZ)) {
+          return;
+        }
+
+        const floorY = getRoomFloorHeight(currentRoom, destX, destZ);
+        const targetY = floorY + seatOffsetY;
         const rig = this.el.object3D;
         const camEl = this.el.querySelector('[camera]');
-        // Account for user's physical HMD offset inside VR playspace so their head lands cleanly on the target spot
-        let offsetX = 0;
-        let offsetZ = 0;
-        if (camEl && camEl.object3D && this.el.sceneEl?.is('vr-mode')) {
-          this._camLocalPos.copy(camEl.object3D.position);
-          this._camLocalPos.y = 0;
-          this._camLocalPos.applyAxisAngle(new THREE.Vector3(0, 1, 0), rig.rotation.y);
-          offsetX = this._camLocalPos.x;
-          offsetZ = this._camLocalPos.z;
-        }
 
         // Crisp 120ms comfort blink so Quest VR feels super comfortable
         window.dispatchEvent(new CustomEvent('ship-vr-fade', { detail: { opacity: 0.65, speed: 24 } }));
         window.setTimeout(() => {
-          rig.position.set(targetX - offsetX, targetY, targetZ - offsetZ);
+          if (targetFaceYaw !== null) {
+            const isVr = Boolean(this.el.sceneEl?.is('vr-mode'));
+            const lookCtrl = camEl?.components?.['look-controls'];
+            const camLocalYaw = isVr
+              ? (camEl?.object3D?.rotation?.y || 0)
+              : (lookCtrl?.yawObject?.rotation?.y || 0);
+            rig.rotation.y = targetFaceYaw - camLocalYaw;
+          }
+
+          // Account for user's physical HMD offset inside VR playspace (after any seated yaw alignment)
+          let offsetX = 0;
+          let offsetZ = 0;
+          if (camEl && camEl.object3D && this.el.sceneEl?.is('vr-mode')) {
+            this._camLocalPos.copy(camEl.object3D.position);
+            this._camLocalPos.y = 0;
+            this._camLocalPos.applyAxisAngle(new THREE.Vector3(0, 1, 0), rig.rotation.y);
+            offsetX = this._camLocalPos.x;
+            offsetZ = this._camLocalPos.z;
+          }
+
+          rig.position.set(destX - offsetX, targetY, destZ - offsetZ);
           window.dispatchEvent(new CustomEvent('ship-vr-fade', { detail: { opacity: 0, speed: 14 } }));
         }, 65);
 
         shipAudio.unlockIfEnabled();
-        shipAudio.playChime(410, 620);
+        shipAudio.playChime(snappedPad?.data?.seat ? 480 : 410, snappedPad?.data?.seat ? 700 : 620);
       };
 
-      // Listen for floor click / teleport pad events
+      // Listen for floor click / teleport pad events (with magnetic snap on floor clicks!)
       this.onTeleportEvent = (e: Event) => {
         const detail = (e as CustomEvent).detail;
-        if (detail && typeof detail.x === 'number' && typeof detail.z === 'number') {
-          this.executeTeleport(detail.x, detail.z);
+        if (!detail) return;
+        if (detail.pad) {
+          this.executeTeleport(detail.x ?? 0, detail.z ?? 0, detail.pad);
+          return;
+        }
+        if (typeof detail.x === 'number' && typeof detail.z === 'number') {
+          const snapped = detail.allowSnap ? this.findMagneticPadNearPoint(detail.x, detail.z) : null;
+          this.executeTeleport(detail.x, detail.z, snapped);
         }
       };
 
@@ -437,25 +538,67 @@ export function registerShipAFrameComponents() {
         }
       };
 
-      // Floor hover preview for Desktop mouse users (follows 3D terrain elevation cleanly)
-      this.onFloorHover = (e: Event) => {
+      // Direct hover on a teleport-pad (Desktop & VR laser pointer)
+      this.onPadHover = (e: Event) => {
         if (this.activeHand) return;
+        const detail = (e as CustomEvent).detail;
+        if (detail && detail.visible && detail.pad?.el?.object3D) {
+          this.directHoveredPad = detail.pad;
+          detail.pad.getWorldPos(this._snappedPos);
+          const isSeat = Boolean(detail.pad.data?.seat);
+          const lockHex = isSeat ? 0xfde047 : 0x67e8f9;
+          this.reticleGroup.position.set(this._snappedPos.x, this._snappedPos.y + 0.025, this._snappedPos.z);
+          this.reticleGroup.scale.setScalar(isSeat ? 0.88 : 1.12);
+          this.reticleMat.color.setHex(lockHex);
+          this.beamMat.color.setHex(lockHex);
+          this.reticleGroup.visible = true;
+          this.setLockedPadVisual(detail.pad);
+        } else if (detail && detail.pad === this.directHoveredPad) {
+          this.directHoveredPad = null;
+          this.setLockedPadVisual(null);
+          this.reticleGroup.visible = false;
+        }
+      };
+
+      // Floor hover preview for Desktop mouse users (with instant magnetic snapping onto nearby teleport pads!)
+      this.onFloorHover = (e: Event) => {
+        if (this.activeHand || this.directHoveredPad) return;
         const detail = (e as CustomEvent).detail;
         if (!detail || !detail.visible) {
           this.reticleGroup.visible = false;
+          this.setLockedPadVisual(null);
           return;
         }
         const roomId = this.data.roomId as RoomId;
+        const snapped = this.findMagneticPadNearPoint(detail.x, detail.z);
+        if (snapped) {
+          snapped.getWorldPos(this._snappedPos);
+          const isSeat = Boolean(snapped.data?.seat);
+          const lockHex = isSeat ? 0xfde047 : 0x67e8f9;
+          this.reticleGroup.position.set(this._snappedPos.x, this._snappedPos.y + 0.025, this._snappedPos.z);
+          this.reticleGroup.scale.setScalar(isSeat ? 0.88 : 1.12);
+          this.reticleMat.color.setHex(lockHex);
+          this.beamMat.color.setHex(lockHex);
+          this.reticleGroup.visible = true;
+          this.setLockedPadVisual(snapped);
+          return;
+        }
+
+        this.setLockedPadVisual(null);
         const valid = isPointWalkable(roomId, detail.x, detail.z);
         const groundY = getRoomFloorHeight(roomId, detail.x, detail.z);
+        const colorHex = valid ? 0x38bdf8 : 0xf97316;
         this.reticleGroup.position.set(detail.x, groundY + 0.02, detail.z);
-        this.reticleMat.color.setHex(valid ? 0x38bdf8 : 0xf97316);
+        this.reticleGroup.scale.setScalar(1.0);
+        this.reticleMat.color.setHex(colorHex);
+        this.beamMat.color.setHex(colorHex);
         this.reticleGroup.visible = true;
       };
 
       window.addEventListener('ship-teleport', this.onTeleportEvent);
       window.addEventListener('keydown', this.onKeyDown);
       window.addEventListener('ship-floor-hover', this.onFloorHover);
+      window.addEventListener('ship-pad-hover', this.onPadHover);
 
       // Attach Oculus Quest Touch thumbstick listeners
       this.attachControllers = () => {
@@ -485,11 +628,13 @@ export function registerShipAFrameComponents() {
             this.activeHand = hand;
           }
         } else if (this.activeHand === hand && axisY > -0.25) {
-          // Released thumbstick → execute teleport to aimed point!
+          // Released thumbstick → execute teleport directly to snapped pad or aimed floor point!
           if (this.arcValid) {
-            this.executeTeleport(this.arcLanding.x, this.arcLanding.z);
+            this.executeTeleport(this.arcLanding.x, this.arcLanding.z, this.snappedPad);
           }
           this.activeHand = null;
+          this.snappedPad = null;
+          this.setLockedPadVisual(null);
           this.arcLine.visible = false;
           this.reticleGroup.visible = false;
         }
@@ -497,10 +642,18 @@ export function registerShipAFrameComponents() {
 
       setTimeout(this.attachControllers, 160);
     },
+    update: function () {
+      // Clear any stale snapped pad reference when switching rooms
+      this.snappedPad = null;
+      this.directHoveredPad = null;
+      this.setLockedPadVisual?.(null);
+      if (this.reticleGroup) this.reticleGroup.visible = false;
+    },
     remove: function () {
       window.removeEventListener('ship-teleport', this.onTeleportEvent);
       window.removeEventListener('keydown', this.onKeyDown);
       window.removeEventListener('ship-floor-hover', this.onFloorHover);
+      window.removeEventListener('ship-pad-hover', this.onPadHover);
       const sceneObj = this.el.sceneEl?.object3D;
       if (sceneObj) {
         sceneObj.remove(this.arcLine);
@@ -522,7 +675,7 @@ export function registerShipAFrameComponents() {
         }
       }
 
-      // Compute & draw live Quest gentle 10%-curved teleport arc (nearly straight with subtle graceful arc)
+      // Compute & draw live Quest gentle 10%-curved teleport arc with magnetic pad snapping
       if (this.activeHand) {
         const handEl = this.el.querySelector(this.activeHand === 'left' ? '#leftHand' : '#rightHand');
         if (!handEl || !handEl.object3D) return;
@@ -570,7 +723,7 @@ export function registerShipAFrameComponents() {
           prevT = t;
         }
 
-        const posAttr = this.arcLine.geometry.getAttribute('position');
+        // First pass: sample raw gentle 10%-curved beam points
         for (let i = 0; i < this.arcSteps; i++) {
           const frac = i / (this.arcSteps - 1);
           const t = frac * tHit;
@@ -578,18 +731,54 @@ export function registerShipAFrameComponents() {
           const pz = this._origin.z + vz * t;
           const gY = getRoomFloorHeight(roomId, px, pz);
           const py = Math.max(gY + 0.02, this._origin.y + vy * t + halfG * t * t);
-          posAttr.setXYZ(i, px, py, pz);
-          if (i === this.arcSteps - 1) {
-            this.arcLanding.set(px, gY + 0.02, pz);
+          this._arcSamples[i].set(px, py, pz);
+        }
+
+        const rawEnd = this._arcSamples[this.arcSteps - 1];
+        const snapped = this.findMagneticPadForArc(rawEnd.x, rawEnd.z, this.arcSteps);
+        this.snappedPad = snapped;
+        this.setLockedPadVisual(snapped);
+
+        const posAttr = this.arcLine.geometry.getAttribute('position');
+        if (snapped) {
+          snapped.getWorldPos(this._snappedPos);
+          const targetX = this._snappedPos.x;
+          const targetY = this._snappedPos.y + 0.025;
+          const targetZ = this._snappedPos.z;
+          const dx = targetX - rawEnd.x;
+          const dy = targetY - rawEnd.y;
+          const dz = targetZ - rawEnd.z;
+
+          // Smoothly pull the tip of the arc magnetically right onto the pad center!
+          for (let i = 0; i < this.arcSteps; i++) {
+            const frac = i / (this.arcSteps - 1);
+            const pull = frac * frac;
+            const s = this._arcSamples[i];
+            posAttr.setXYZ(i, s.x + dx * pull, s.y + dy * pull, s.z + dz * pull);
           }
+          this.arcLanding.set(targetX, targetY, targetZ);
+          this.arcValid = true;
+          const isSeat = Boolean(snapped.data?.seat);
+          const lockHex = isSeat ? 0xfde047 : 0x67e8f9;
+          this.arcMat.color.setHex(lockHex);
+          this.reticleMat.color.setHex(lockHex);
+          this.beamMat.color.setHex(lockHex);
+          this.reticleGroup.scale.setScalar(isSeat ? 0.88 : 1.12);
+        } else {
+          for (let i = 0; i < this.arcSteps; i++) {
+            const s = this._arcSamples[i];
+            posAttr.setXYZ(i, s.x, s.y, s.z);
+          }
+          this.arcLanding.copy(rawEnd);
+          const valid = isPointWalkable(roomId, this.arcLanding.x, this.arcLanding.z);
+          this.arcValid = valid;
+          const colorHex = valid ? 0x38bdf8 : 0xf97316;
+          this.arcMat.color.setHex(colorHex);
+          this.reticleMat.color.setHex(colorHex);
+          this.beamMat.color.setHex(colorHex);
+          this.reticleGroup.scale.setScalar(1.0);
         }
         posAttr.needsUpdate = true;
-
-        const valid = isPointWalkable(roomId, this.arcLanding.x, this.arcLanding.z);
-        this.arcValid = valid;
-        const colorHex = valid ? 0x38bdf8 : 0xf97316;
-        this.arcMat.color.setHex(colorHex);
-        this.reticleMat.color.setHex(colorHex);
 
         this.arcLine.visible = true;
         this.reticleGroup.position.copy(this.arcLanding);
@@ -598,7 +787,7 @@ export function registerShipAFrameComponents() {
     },
   });
 
-  // 5. Walkable Floor Free-Teleport Surface (Desktop click-to-teleport + live hover reticle)
+  // 5. Walkable Floor Free-Teleport Surface (Desktop click-to-teleport + magnetic pad snapping + live hover reticle)
   AFRAME.registerComponent('teleport-floor', {
     init: function () {
       this.el.classList.add('clickable');
@@ -622,7 +811,7 @@ export function registerShipAFrameComponents() {
         if (!pt) return;
         window.dispatchEvent(
           new CustomEvent('ship-teleport', {
-            detail: { x: pt.x, z: pt.z },
+            detail: { x: pt.x, z: pt.z, allowSnap: true },
           })
         );
       };
@@ -888,61 +1077,156 @@ export function registerShipAFrameComponents() {
     },
   });
 
-  // 7. Floor Suggested Teleport Waypoint Pad (Optional handy landmarks near doors & consoles)
+  // 7. Magnetic Teleport Waypoint & Seating Pad (Cursor magnetically snaps right onto pad center!)
   AFRAME.registerComponent('teleport-pad', {
     schema: {
       accent: { type: 'color', default: '#38bdf8' },
+      seat: { type: 'boolean', default: false },
+      seatOffsetY: { type: 'number', default: -0.35 },
+      radius: { type: 'number', default: 0.36 },
+      snapRadius: { type: 'number', default: 1.15 },
+      useFaceYaw: { type: 'boolean', default: false },
     },
     init: function () {
-      const color = new THREE.Color(this.data.accent);
+      const { accent, seat, radius } = this.data;
+      const color = new THREE.Color(accent);
       const group = new THREE.Group();
+      this.magnetLocked = false;
+      this._worldQuat = new THREE.Quaternion();
+      this._fwdVec = new THREE.Vector3();
 
       const ringMat = new THREE.MeshStandardMaterial({
         color,
         emissive: color,
-        emissiveIntensity: 0.75,
-        metalness: 0.4,
-        roughness: 0.3,
-      });
-      const baseMat = new THREE.MeshStandardMaterial({
-        color: 0x162030,
-        metalness: 0.7,
-        roughness: 0.4,
+        emissiveIntensity: seat ? 0.9 : 0.75,
+        metalness: 0.35,
+        roughness: 0.28,
       });
 
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.025, 24), baseMat);
-      base.position.y = 0.013;
-      group.add(base);
+      if (seat) {
+        // Sleek low-profile cushion beacon for chairs, sofas, benches & bar stools
+        const discMat = new THREE.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity: 0.22,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        const disc = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.88, 24), discMat);
+        disc.rotation.x = -Math.PI / 2;
+        disc.position.y = 0.012;
+        group.add(disc);
+        this.discMat = discMat;
 
-      const outerRing = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.018, 10, 32), ringMat);
-      outerRing.rotation.x = Math.PI / 2;
-      outerRing.position.y = 0.03;
-      group.add(outerRing);
+        const outerRing = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.016, 10, 32), ringMat);
+        outerRing.rotation.x = Math.PI / 2;
+        outerRing.position.y = 0.02;
+        group.add(outerRing);
+        this.outerRing = outerRing;
+
+        // Subtle forward-pointing direction chevron indicating seating orientation (-Z)
+        const arrowGeo = new THREE.ConeGeometry(radius * 0.22, radius * 0.32, 3);
+        arrowGeo.rotateX(-Math.PI / 2);
+        const arrow = new THREE.Mesh(arrowGeo, ringMat);
+        arrow.position.set(0, 0.022, -radius * 0.42);
+        group.add(arrow);
+      } else {
+        const baseMat = new THREE.MeshStandardMaterial({
+          color: 0x162030,
+          metalness: 0.7,
+          roughness: 0.4,
+        });
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.06, radius + 0.1, 0.025, 24), baseMat);
+        base.position.y = 0.013;
+        group.add(base);
+
+        const outerRing = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.018, 10, 32), ringMat);
+        outerRing.rotation.x = Math.PI / 2;
+        outerRing.position.y = 0.03;
+        group.add(outerRing);
+        this.outerRing = outerRing;
+      }
+
+      // Generous invisible hitbox so laser pointers and desktop clicks hit chair/floor pads effortlessly
+      const hitMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(radius + 0.12, radius + 0.12, seat ? 0.22 : 0.1, 16),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitMesh.position.y = seat ? 0.08 : 0.05;
+      group.add(hitMesh);
 
       this.el.setObject3D('mesh', group);
       this.el.classList.add('clickable');
       this.ringMat = ringMat;
+      this.baseColor = color;
 
+      // Register in live room pad set for magnetic snapping
+      activeTeleportPads.add(this);
+
+      this.getWorldPos = (outVec: any) => {
+        this.el.object3D.updateWorldMatrix(true, false);
+        return this.el.object3D.getWorldPosition(outVec);
+      };
+
+      this.getWorldFaceYaw = () => {
+        this.el.object3D.updateWorldMatrix(true, false);
+        this.el.object3D.getWorldQuaternion(this._worldQuat);
+        this._fwdVec.set(0, 0, -1).applyQuaternion(this._worldQuat);
+        return Math.atan2(-this._fwdVec.x, -this._fwdVec.z);
+      };
+
+      this.setMagnetLocked = (locked: boolean) => {
+        this.magnetLocked = locked;
+        if (!locked) {
+          this.ringMat.emissiveIntensity = this.data.seat ? 0.9 : 0.75;
+          if (this.discMat) this.discMat.opacity = 0.22;
+          if (this.outerRing) this.outerRing.scale.setScalar(1.0);
+        }
+      };
+
+      this.pointerDownPos = { x: 0, y: 0 };
+      this.onMouseDown = (e: MouseEvent) => {
+        this.pointerDownPos.x = e.clientX;
+        this.pointerDownPos.y = e.clientY;
+      };
       this.onEnter = () => {
-        this.ringMat.emissiveIntensity = 2.0;
+        window.dispatchEvent(new CustomEvent('ship-pad-hover', { detail: { visible: true, pad: this } }));
       };
       this.onLeave = () => {
-        this.ringMat.emissiveIntensity = 0.75;
+        window.dispatchEvent(new CustomEvent('ship-pad-hover', { detail: { visible: false, pad: this } }));
       };
-      this.onClick = () => {
-        const pos = this.el.object3D.position;
+      this.onClick = (evt: any) => {
+        evt.stopPropagation();
+        const distDragged = Math.hypot(
+          (evt.detail?.mouseEvent?.clientX ?? this.pointerDownPos.x) - this.pointerDownPos.x,
+          (evt.detail?.mouseEvent?.clientY ?? this.pointerDownPos.y) - this.pointerDownPos.y
+        );
+        if (distDragged > 8) return;
+        const wp = this.getWorldPos(new THREE.Vector3());
         window.dispatchEvent(
           new CustomEvent('ship-teleport', {
-            detail: { x: pos.x, z: pos.z },
+            detail: { x: wp.x, z: wp.z, pad: this },
           })
         );
       };
 
+      window.addEventListener('mousedown', this.onMouseDown);
       this.el.addEventListener('mouseenter', this.onEnter);
       this.el.addEventListener('mouseleave', this.onLeave);
       this.el.addEventListener('click', this.onClick);
     },
+    tick: function (time: number) {
+      if (this.magnetLocked) {
+        const pulse = 0.5 + 0.5 * Math.sin(time * 0.01);
+        this.ringMat.emissiveIntensity = 1.9 + pulse * 0.95;
+        if (this.discMat) this.discMat.opacity = 0.36 + pulse * 0.16;
+        if (this.outerRing) this.outerRing.scale.setScalar(1.04 + pulse * 0.06);
+      }
+    },
     remove: function () {
+      activeTeleportPads.delete(this);
+      window.removeEventListener('mousedown', this.onMouseDown);
+      window.dispatchEvent(new CustomEvent('ship-pad-hover', { detail: { visible: false, pad: this } }));
       this.el.removeEventListener('mouseenter', this.onEnter);
       this.el.removeEventListener('mouseleave', this.onLeave);
       this.el.removeEventListener('click', this.onClick);
@@ -1551,27 +1835,51 @@ export function registerShipAFrameComponents() {
       rightUnit.rotation.y = -0.45;
       group.add(rightUnit);
 
-      // Pilot & Captain Chairs (composite 4-part)
-      const createChair = (x: number, z: number) => {
+      // Pilot & Navigator Helm Chairs (composite 4-part)
+      const createChair = (x: number, z: number, isCaptain = false) => {
         const chair = new THREE.Group();
         chair.position.set(x, 0, z);
-        const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.46, 12), darkAccent);
-        ped.position.y = 0.23;
+        const daisH = isCaptain ? 0.08 : 0;
+        if (isCaptain) {
+          const dais = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.76, daisH, 24), darkAccent);
+          dais.position.y = daisH / 2;
+          chair.add(dais);
+          const daisRing = new THREE.Mesh(new THREE.TorusGeometry(0.71, 0.014, 8, 32), glowMat);
+          daisRing.rotation.x = Math.PI / 2;
+          daisRing.position.y = daisH + 0.005;
+          chair.add(daisRing);
+        }
+        const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.25, 0.46, 12), darkAccent);
+        ped.position.y = daisH + 0.23;
         chair.add(ped);
-        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.56), bodyMat);
-        seat.position.y = 0.48;
+        const seatW = isCaptain ? 0.72 : 0.62;
+        const seatD = isCaptain ? 0.62 : 0.56;
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(seatW, 0.12, seatD), bodyMat);
+        seat.position.y = daisH + 0.48;
         chair.add(seat);
-        const back = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.78, 0.12), bodyMat);
-        back.position.set(0, 0.88, 0.24);
+        const back = new THREE.Mesh(new THREE.BoxGeometry(seatW - 0.04, isCaptain ? 0.86 : 0.78, 0.12), bodyMat);
+        back.position.set(0, daisH + (isCaptain ? 0.92 : 0.88), seatD / 2 - 0.04);
         back.rotation.x = 0.14;
         chair.add(back);
-        const headrest = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.1), darkAccent);
-        headrest.position.set(0, 1.32, 0.29);
+        const headrest = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.1), darkAccent);
+        headrest.position.set(0, daisH + (isCaptain ? 1.4 : 1.32), seatD / 2 + 0.02);
         chair.add(headrest);
+        if (isCaptain) {
+          [-0.38, 0.38].forEach((ax) => {
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.52), darkAccent);
+            arm.position.set(ax, daisH + 0.68, 0.02);
+            chair.add(arm);
+            const armTrim = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.025, 0.34), glowMat);
+            armTrim.position.set(ax, daisH + 0.75, -0.02);
+            chair.add(armTrim);
+          });
+        }
         return chair;
       };
-      group.add(createChair(-1.05, 1.25));
-      group.add(createChair(1.05, 1.25));
+      group.add(createChair(-1.05, 1.25, false));
+      group.add(createChair(1.05, 1.25, false));
+      // Central Captain's Command Chair on elevated circular dais (world position: 0, 0, 0.95)
+      group.add(createChair(0, 3.05, true));
 
       // Floating miniature holographic trajectory ring safely ABOVE the raised monitor
       this.holoRing = new THREE.Mesh(

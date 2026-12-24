@@ -108,6 +108,7 @@ export const ROOMS: Record<RoomId, RoomDefinition> = {
       { minX: -3.2, maxX: 3.2, minZ: -2.85, maxZ: -1.25 },
       { minX: -1.65, maxX: -0.45, minZ: -1.35, maxZ: -0.35 },
       { minX: 0.45, maxX: 1.65, minZ: -1.35, maxZ: -0.35 },
+      { minX: -0.54, maxX: 0.54, minZ: 0.52, maxZ: 1.42 },
     ],
     defaultSpawn: { position: [0, 0, 2.5], rotationY: 0 },
     spawnFrom: {
