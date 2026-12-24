@@ -1,0 +1,8 @@
+{
+  "name": "Аврора-9 — WebXR Космический Корабль",
+  "description": "Интерактивный космический корабль на A-Frame для Oculus Quest, где каждый отсек реализован как отдельная веб-страница с VR-переходами через шлюзовые двери.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
