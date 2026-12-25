@@ -28,6 +28,9 @@ export interface CrewCharacterProfile {
   chromaKey: 'green' | 'magenta';
   viewCrops: ViewCrops4;
   holoTint?: string;
+  bodyArtStyle?: 'uv-tribal' | 'botanical-neon';
+  isShipCrew?: boolean;
+  quickLines?: string[];
   startNodeId: string;
   nodes: Record<string, DialogueNode>;
 }
@@ -69,6 +72,84 @@ const GAL_CROPS: ViewCrops4 = [
   [0.56, 0.75],
   [0.85, 0.99],
 ];
+const CHARLIZE_FANTASY_CROPS: ViewCrops4 = [
+  [0.02, 0.25],
+  [0.29, 0.46],
+  [0.51, 0.75],
+  [0.79, 0.96],
+];
+const KEIRA_FANTASY_CROPS: ViewCrops4 = [
+  [0.02, 0.24],
+  [0.27, 0.45],
+  [0.50, 0.73],
+  [0.78, 0.96],
+];
+const EMMA_FANTASY_CROPS: ViewCrops4 = [
+  [0.02, 0.25],
+  [0.27, 0.46],
+  [0.50, 0.75],
+  [0.78, 0.98],
+];
+const ANYA_FANTASY_CROPS: ViewCrops4 = [
+  [0.04, 0.26],
+  [0.30, 0.47],
+  [0.52, 0.74],
+  [0.78, 0.95],
+];
+const SYDNEY_BEACH_CROPS: ViewCrops4 = [
+  [0.03, 0.22],
+  [0.29, 0.44],
+  [0.52, 0.72],
+  [0.80, 0.96],
+];
+const CHLOE_BEACH_CROPS: ViewCrops4 = [
+  [0.03, 0.23],
+  [0.31, 0.47],
+  [0.54, 0.74],
+  [0.80, 0.96],
+];
+const FLORENCE_BEACH_CROPS: ViewCrops4 = [
+  [0.02, 0.22],
+  [0.29, 0.44],
+  [0.52, 0.72],
+  [0.80, 0.96],
+];
+const ANA_BEACH_CROPS: ViewCrops4 = [
+  [0.02, 0.22],
+  [0.30, 0.45],
+  [0.51, 0.71],
+  [0.80, 0.96],
+];
+const ZOE_BEACH_CROPS: ViewCrops4 = [
+  [0.02, 0.21],
+  [0.30, 0.45],
+  [0.48, 0.68],
+  [0.84, 0.99],
+];
+const DUA_BODYART_CROPS: ViewCrops4 = [
+  [0.03, 0.24],
+  [0.29, 0.44],
+  [0.52, 0.73],
+  [0.81, 0.96],
+];
+const HAILEY_SANCTUARY_CROPS: ViewCrops4 = [
+  [0.04, 0.22],
+  [0.30, 0.44],
+  [0.54, 0.72],
+  [0.82, 0.96],
+];
+const BELLA_SANCTUARY_CROPS: ViewCrops4 = [
+  [0.03, 0.22],
+  [0.29, 0.44],
+  [0.54, 0.73],
+  [0.82, 0.96],
+];
+const KENDALL_SANCTUARY_CROPS: ViewCrops4 = [
+  [0.04, 0.22],
+  [0.31, 0.45],
+  [0.54, 0.72],
+  [0.80, 0.94],
+];
 
 export const CREW_PROFILES: Record<string, CrewCharacterProfile> = {
   // BRIDGE — First Officer (Player is the Captain!)
@@ -80,6 +161,12 @@ export const CREW_PROFILES: Record<string, CrewCharacterProfile> = {
     photoUrl: '/src/assets/images/crew_xo_scarlett_1798206881641.jpg',
     chromaKey: 'green',
     viewCrops: SCARLETT_CROPS,
+    isShipCrew: true,
+    quickLines: [
+      'Standing by, Captain! Use the Command button on me for orders or full briefing.',
+      'All decks report nominal, Captain. Ready to follow your lead whenever you say!',
+      'Aurora-9 is holding steady orbit. Open my command menu if you need a full report.',
+    ],
     startNodeId: 'greet',
     nodes: {
       greet: {
@@ -138,6 +225,11 @@ export const CREW_PROFILES: Record<string, CrewCharacterProfile> = {
     photoUrl: '/src/assets/images/crew_botanist_zendaya_1798206883442.jpg',
     chromaKey: 'magenta',
     viewCrops: ZENDAYA_CROPS,
+    isShipCrew: true,
+    quickLines: [
+      'Hi Captain! The Bio-Dome lagoon is lovely today — you can even wade right into the water!',
+      'Fresh mint and berries are thriving! Press the Command button on me to chat or ask me to follow.',
+    ],
     startNodeId: 'greet',
     nodes: {
       greet: {
@@ -197,6 +289,11 @@ export const CREW_PROFILES: Record<string, CrewCharacterProfile> = {
     photoUrl: '/src/assets/images/crew_astro_margot_1798206884832.jpg',
     chromaKey: 'green',
     viewCrops: MARGOT_CROPS,
+    isShipCrew: true,
+    quickLines: [
+      'Hello Captain! Aurora-IV’s rings are crystal clear today.',
+      'Just logging a new spectrograph sweep — press the Command button on me for a full dialogue!',
+    ],
     startNodeId: 'greet',
     nodes: {
       greet: {
@@ -245,6 +342,11 @@ export const CREW_PROFILES: Record<string, CrewCharacterProfile> = {
     photoUrl: '/src/assets/images/crew_galley_audrey_1798206884741.jpg',
     chromaKey: 'green',
     viewCrops: AUDREY_CROPS,
+    isShipCrew: true,
+    quickLines: [
+      'Hey Captain! Fresh Aurora Espresso and Mint Tea are always ready.',
+      'Need a drink or want me to tag along on a deck walk? Use your Command button on me!',
+    ],
     startNodeId: 'greet',
     nodes: {
       greet: {
@@ -295,6 +397,11 @@ export const CREW_PROFILES: Record<string, CrewCharacterProfile> = {
     photoUrl: '/src/assets/images/crew_medic_natalie_1798206884644.jpg',
     chromaKey: 'green',
     viewCrops: NATALIE_CROPS,
+    isShipCrew: true,
+    quickLines: [
+      'Good to see you, Captain! Every crew biometric reading is spotless.',
+      'Doing my rounds between Cryobay and Lounge — open my Command menu if you want to talk!',
+    ],
     startNodeId: 'greet',
     nodes: {
       greet: {
@@ -344,6 +451,11 @@ export const CREW_PROFILES: Record<string, CrewCharacterProfile> = {
     photoUrl: '/src/assets/images/crew_eng_gal_1798206886159.jpg',
     chromaKey: 'green',
     viewCrops: GAL_CROPS,
+    isShipCrew: true,
+    quickLines: [
+      'Captain! The fusion core is purring like a dream.',
+      'Just running a quick conduit inspection — press the Command button on me for orders or dialogue.',
+    ],
     startNodeId: 'greet',
     nodes: {
       greet: {
@@ -385,16 +497,15 @@ export const CREW_PROFILES: Record<string, CrewCharacterProfile> = {
     },
   },
 
-  // HOLODECK CASTLE — Royal Castle Guardian (4-view young model heroine)
+  // HOLODECK CASTLE — Royal Castle Guardian (4-view short-haired fantasy heroine)
   charlize: {
     id: 'charlize',
     name: 'Dame Charlize Targaryen',
     role: 'Royal Castle Guardian',
     accent: '#ef4444',
-    photoUrl: '/src/assets/images/crew_eng_gal_1798206886159.jpg',
+    photoUrl: '/src/assets/images/holo_fantasy_charlize_1798209173562.jpg',
     chromaKey: 'green',
-    viewCrops: GAL_CROPS,
-    holoTint: '#ef4444',
+    viewCrops: CHARLIZE_FANTASY_CROPS,
     startNodeId: 'greet',
     nodes: {
       greet: {
@@ -444,16 +555,15 @@ export const CREW_PROFILES: Record<string, CrewCharacterProfile> = {
     },
   },
 
-  // HOLODECK CASTLE — Keeper of Chronicles (4-view young model heroine)
+  // HOLODECK CASTLE — Keeper of Chronicles (4-view short-haired fantasy heroine)
   keira: {
     id: 'keira',
     name: 'Lady Keira Galadriel',
     role: 'Keeper of Castle Chronicles',
     accent: '#f59e0b',
-    photoUrl: '/src/assets/images/crew_galley_audrey_1798206884741.jpg',
+    photoUrl: '/src/assets/images/holo_fantasy_keira_1798209174466.jpg',
     chromaKey: 'green',
-    viewCrops: AUDREY_CROPS,
-    holoTint: '#f59e0b',
+    viewCrops: KEIRA_FANTASY_CROPS,
     startNodeId: 'greet',
     nodes: {
       greet: {
@@ -492,16 +602,15 @@ export const CREW_PROFILES: Record<string, CrewCharacterProfile> = {
     },
   },
 
-  // HOLODECK MAGIC FOREST — Guardian of the Spirit Glade (4-view young model heroine)
+  // HOLODECK MAGIC FOREST — Guardian of the Spirit Glade (4-view short-haired fantasy fairy)
   emma: {
     id: 'emma',
     name: 'Emma Fey',
     role: 'Spirit Forest Guardian',
     accent: '#34d399',
-    photoUrl: '/src/assets/images/crew_botanist_zendaya_1798206883442.jpg',
+    photoUrl: '/src/assets/images/holo_fantasy_emma_1798209177093.jpg',
     chromaKey: 'magenta',
-    viewCrops: ZENDAYA_CROPS,
-    holoTint: '#34d399',
+    viewCrops: EMMA_FANTASY_CROPS,
     startNodeId: 'greet',
     nodes: {
       greet: {
@@ -541,16 +650,15 @@ export const CREW_PROFILES: Record<string, CrewCharacterProfile> = {
     },
   },
 
-  // HOLODECK DRAGON'S CAVE — Dragon-Keeper Sorceress (4-view young model heroine)
+  // HOLODECK DRAGON'S CAVE — Dragon-Keeper Sorceress (4-view short-haired fantasy sorceress)
   anya: {
     id: 'anya',
     name: 'Anya Yennefer',
     role: 'Dragon-Keeper Sorceress',
     accent: '#fb923c',
-    photoUrl: '/src/assets/images/crew_astro_margot_1798206884832.jpg',
+    photoUrl: '/src/assets/images/holo_fantasy_anya_1798209176498.jpg',
     chromaKey: 'green',
-    viewCrops: MARGOT_CROPS,
-    holoTint: '#fb923c',
+    viewCrops: ANYA_FANTASY_CROPS,
     startNodeId: 'greet',
     nodes: {
       greet: {
@@ -586,6 +694,433 @@ export const CREW_PROFILES: Record<string, CrewCharacterProfile> = {
           { label: 'Return to Knights’ Castle', nextNodeId: null, actionEvent: 'holo-goto-castle' },
           { label: 'Step into the Magic Forest', nextNodeId: null, actionEvent: 'holo-goto-forest' },
           { label: 'Reset to Holodeck Grid', nextNodeId: null, actionEvent: 'holo-goto-grid' },
+        ],
+      },
+    },
+  },
+
+  // HOLODECK TROPICAL BEACH — 5 Short-Haired Beach Swimmers in Swimwear
+  sydney: {
+    id: 'sydney',
+    name: 'Sydney Amidala',
+    role: 'Cove Lifeguard',
+    accent: '#06b6d4',
+    photoUrl: '/src/assets/images/holo_beach_sydney_1798209888810.jpg',
+    chromaKey: 'magenta',
+    viewCrops: SYDNEY_BEACH_CROPS,
+    quickLines: [
+      'Welcome to Sunny Cove, Captain! The turquoise water is warm — teleport right in for a swim!',
+      'Not a single ship engine hum out here — just ocean surf and sunshine!',
+    ],
+    startNodeId: 'greet',
+    nodes: {
+      greet: {
+        id: 'greet',
+        text: 'Welcome to Sunny Cove Beach, Captain! The bay is 27 °C and crystal clear — plus two coastal portals now link us directly to Solstice Cove Sanctuary and Painted Sands Body-Art Beach!',
+        choices: [
+          { label: 'Visit Solstice Cove (Sun Sanctuary)', nextNodeId: null, actionEvent: 'holo-goto-beach_sanctuary' },
+          { label: 'Visit Painted Sands (Body-Art Cove)', nextNodeId: null, actionEvent: 'holo-goto-beach_bodyart' },
+          { label: 'Can I teleport straight into the ocean?', nextNodeId: 'swim' },
+        ],
+      },
+      swim: {
+        id: 'swim',
+        text: 'Yes! Aim your teleport arc straight onto the turquoise water — you can wade in the shallows or swim out past the pier alongside all the girls!',
+        choices: [
+          { label: 'Where are the sunbeds?', nextNodeId: 'pier' },
+          { label: 'I am jumping in right now!', nextNodeId: null },
+        ],
+      },
+      pier: {
+        id: 'pier',
+        text: 'Check out the wooden pier on the west side of the cove, or kick back on any sunbed under the striped beach umbrellas — they all have seated teleport pads!',
+        choices: [
+          { label: 'Back to the cove greeting', nextNodeId: 'greet' },
+          { label: 'Sounds like paradise, Sydney!', nextNodeId: null },
+        ],
+      },
+    },
+  },
+
+  chloe: {
+    id: 'chloe',
+    name: 'Chloe Portman',
+    role: 'Lagoon Free-Diver',
+    accent: '#f43f5e',
+    photoUrl: '/src/assets/images/holo_beach_chloe_1798209889387.jpg',
+    chromaKey: 'green',
+    viewCrops: CHLOE_BEACH_CROPS,
+    quickLines: [
+      'Come on in, Captain! The water out here feels amazing!',
+      'Love this short bob for swimming — dries in five minutes under the tropical sun!',
+    ],
+    startNodeId: 'greet',
+    nodes: {
+      greet: {
+        id: 'greet',
+        text: 'Hey Captain! The waves out here in the shallows are incredible. Nothing beats a quick swim between starship shifts!',
+        choices: [
+          { label: 'How deep does the bay get?', nextNodeId: 'depth' },
+          { label: 'Who else is swimming out here?', nextNodeId: 'friends' },
+          { label: 'Enjoy the waves, Chloe!', nextNodeId: null },
+        ],
+      },
+      depth: {
+        id: 'depth',
+        text: 'It slopes smoothly from ankle-deep golden sand out to a buoyancy-supported swim zone — so you can float right beside us without going under!',
+        choices: [
+          { label: 'Who else is in the cove?', nextNodeId: 'friends' },
+          { label: 'Awesome, see you in the surf!', nextNodeId: null },
+        ],
+      },
+      friends: {
+        id: 'friends',
+        text: 'Ana and Zoe are swimming right out past the sandbar, Florence is by the beach umbrellas, and Sydney watches over the shoreline. Use your Command button if you want me to swim with you!',
+        choices: [
+          { label: 'Back to start', nextNodeId: 'greet' },
+          { label: 'Catch you on the next wave!', nextNodeId: null },
+        ],
+      },
+    },
+  },
+
+  florence: {
+    id: 'florence',
+    name: 'Florence Stark',
+    role: 'Sun Deck Host',
+    accent: '#eab308',
+    photoUrl: '/src/assets/images/holo_beach_florence_1798209890902.jpg',
+    chromaKey: 'green',
+    viewCrops: FLORENCE_BEACH_CROPS,
+    quickLines: [
+      'Grab a sunbed under the umbrellas, Captain — best view of the whole cove!',
+      'Press your Command button anytime to summon the Holodeck Arch right to the sand!',
+    ],
+    startNodeId: 'greet',
+    nodes: {
+      greet: {
+        id: 'greet',
+        text: 'Sunny afternoon, Captain! The golden sand is warm, the palms are swaying, and the whole bay is buzzing with swimmers. Relaxing on the shore or heading into the water?',
+        choices: [
+          { label: 'How do I summon the Holodeck Arch?', nextNodeId: 'arch' },
+          { label: 'Tell me about this tropical cove', nextNodeId: 'cove' },
+          { label: 'Just soaking in the sun, thanks!', nextNodeId: null },
+        ],
+      },
+      arch: {
+        id: 'arch',
+        text: 'Press your Context Command button while looking at the beach or sky and choose "Summon Arch" — the Holodeck Computer Arch materializes right in front of you!',
+        choices: [
+          { label: 'End program and return to Hologrid', nextNodeId: null, actionEvent: 'holo-goto-grid' },
+          { label: 'Good to know, Florence!', nextNodeId: null },
+        ],
+      },
+      cove: {
+        id: 'cove',
+        text: 'Full acoustic isolation keeps Aurora-9’s engine hum completely outside — all you hear here are rhythmic tropical ocean waves and warm sea breeze.',
+        choices: [
+          { label: 'Back to start', nextNodeId: 'greet' },
+          { label: 'Absolute perfection!', nextNodeId: null },
+        ],
+      },
+    },
+  },
+
+  ana: {
+    id: 'ana',
+    name: 'Ana Leia',
+    role: 'Bay Swimmer',
+    accent: '#38bdf8',
+    photoUrl: '/src/assets/images/holo_beach_ana_1798209891182.jpg',
+    chromaKey: 'green',
+    viewCrops: ANA_BEACH_CROPS,
+    quickLines: [
+      'The turquoise water out here is so refreshing, Captain!',
+      'Teleport straight out to the floating rings — we are all swimming around the bay!',
+    ],
+    startNodeId: 'greet',
+    nodes: {
+      greet: {
+        id: 'greet',
+        text: 'Hey Captain! Glad you swam out to say hi! Look how clear the turquoise water is from out here in the middle of the bay.',
+        choices: [
+          { label: 'Is the pier worth checking out?', nextNodeId: 'pier' },
+          { label: 'Want to swim along with me?', nextNodeId: 'follow' },
+          { label: 'See you around the bay, Ana!', nextNodeId: null },
+        ],
+      },
+      pier: {
+        id: 'pier',
+        text: 'Definitely! You can teleport right onto the weathered timber pier to the west — it gives an amazing panoramic view over all the swimmers and palm trees.',
+        choices: [
+          { label: 'Can you follow me?', nextNodeId: 'follow' },
+          { label: 'Heading to the pier next!', nextNodeId: null },
+        ],
+      },
+      follow: {
+        id: 'follow',
+        text: 'I would love to! Just point at me and press your Context Command button, then pick "Follow Me" — I will wade and swim right beside you across the cove!',
+        choices: [
+          { label: 'Back to start', nextNodeId: 'greet' },
+          { label: 'Will do, Ana!', nextNodeId: null },
+        ],
+      },
+    },
+  },
+
+  zoe: {
+    id: 'zoe',
+    name: 'Zoe Trinity',
+    role: 'Reef Swimmer',
+    accent: '#a855f7',
+    photoUrl: '/src/assets/images/holo_beach_zoe_1798209890698.jpg',
+    chromaKey: 'green',
+    viewCrops: ZOE_BEACH_CROPS,
+    quickLines: [
+      'Watch out for the floating beach balls, Captain — the surf is playful today!',
+      'Best Holodeck simulation aboard Aurora-9, hands down!',
+    ],
+    startNodeId: 'greet',
+    nodes: {
+      greet: {
+        id: 'greet',
+        text: 'Hi Captain! Swimming out near the eastern headland is my favorite spot — bright turquoise ripples, warm breeze, and a full view of the palm shoreline!',
+        choices: [
+          { label: 'How does this compare to Fantasy Realm?', nextNodeId: 'compare' },
+          { label: 'Switch to Fantasy Realm', nextNodeId: null, actionEvent: 'holo-goto-castle' },
+          { label: 'Enjoy the swim, Zoe!', nextNodeId: null },
+        ],
+      },
+      compare: {
+        id: 'compare',
+        text: 'Dragons and castles are thrilling, sure — but floating in warm tropical ocean waves with zero engine noise beats dodging dragon fire any afternoon!',
+        choices: [
+          { label: 'Launch Fantasy Realm anyway', nextNodeId: null, actionEvent: 'holo-goto-castle' },
+          { label: 'You have a point, Zoe!', nextNodeId: null },
+        ],
+      },
+    },
+  },
+
+  // HOLODECK — SOLSTICE COVE (Secluded Free-Spirit Clothing-Optional Sun Sanctuary)
+  hailey: {
+    id: 'hailey',
+    name: 'Hailey Monroe',
+    role: 'Solstice Cove Host',
+    accent: '#f59e0b',
+    photoUrl: '/src/assets/images/holo_sanctuary_hailey_1798215290194.jpg',
+    chromaKey: 'green',
+    viewCrops: HAILEY_SANCTUARY_CROPS,
+    quickLines: [
+      'Welcome to Solstice Cove, Captain — kick off your boots and soak in the golden sunset!',
+      'This sheltered sanctuary bay is pure peace — clothing-optional, carefree, and warm all evening.',
+    ],
+    startNodeId: 'greet',
+    nodes: {
+      greet: {
+        id: 'greet',
+        text: 'Welcome to Solstice Cove, Captain! This secluded golden-hour bay is our free-spirited clothing-optional sun sanctuary — framed by bamboo privacy screens, linen cabanas, and calm sunset surf.',
+        choices: [
+          { label: 'What makes Solstice Cove special?', nextNodeId: 'vibe' },
+          { label: 'Travel to Painted Sands (Body-Art Cove)', nextNodeId: null, actionEvent: 'holo-goto-beach_bodyart' },
+          { label: 'Return to Sunny Cove Beach', nextNodeId: null, actionEvent: 'holo-goto-beach' },
+        ],
+      },
+      vibe: {
+        id: 'vibe',
+        text: 'Zero crowds, zero dress codes, just warm sunset breeze, driftwood sun decks, and gentle coral-turquoise water. Everyone here is super relaxed — feel free to lounge on any cabana bed or wade out with Bella and Kendall!',
+        choices: [
+          { label: 'Where is the Holodeck Arch?', nextNodeId: 'arch' },
+          { label: 'Pure bliss, Hailey!', nextNodeId: null },
+        ],
+      },
+      arch: {
+        id: 'arch',
+        text: 'Just like on a classic starship, the Holodeck Arch automatically fades away after a short time so nothing spoils the sunset! Press your Context Command button anytime to summon or dismiss it.',
+        choices: [
+          { label: 'Back to start', nextNodeId: 'greet' },
+          { label: 'Enjoy the sunset, Hailey!', nextNodeId: null },
+        ],
+      },
+    },
+  },
+
+  bella: {
+    id: 'bella',
+    name: 'Bella Sol',
+    role: 'Sunset Deck Lounger',
+    accent: '#fb923c',
+    photoUrl: '/src/assets/images/holo_sanctuary_bella_1798215292106.jpg',
+    chromaKey: 'green',
+    viewCrops: BELLA_SANCTUARY_CROPS,
+    quickLines: [
+      'The driftwood deck over the sunset lagoon has the best view on Aurora-9, Captain!',
+      'So refreshing to leave uniforms behind and just breathe the warm ocean air.',
+    ],
+    startNodeId: 'greet',
+    nodes: {
+      greet: {
+        id: 'greet',
+        text: 'Golden hour hits differently out here on Solstice Cove, doesn’t it, Captain? Between the sheer bamboo cabanas and the warm sunset lagoon, you completely forget we are light-years from Earth.',
+        choices: [
+          { label: 'Have you seen the Body-Art Cove?', nextNodeId: 'bodyart' },
+          { label: 'Want to stroll along the cove with me?', nextNodeId: 'follow' },
+          { label: 'Relax and enjoy the glow, Bella!', nextNodeId: null },
+        ],
+      },
+      bodyart: {
+        id: 'bodyart',
+        text: 'Painted Sands Cove is just through the western coastal archway — Dua, Cara, and Lily host a dazzling UV tropical body-paint festival right on the bioluminescent beach!',
+        choices: [
+          { label: 'Take me to Painted Sands Cove', nextNodeId: null, actionEvent: 'holo-goto-beach_bodyart' },
+          { label: 'I will stay in Solstice Cove a bit longer', nextNodeId: null },
+        ],
+      },
+      follow: {
+        id: 'follow',
+        text: 'Anytime, Captain! Point at me, press your Context Command button, and choose "Follow Me" — I will walk the driftwood deck or wade into the sunset surf right beside you.',
+        choices: [
+          { label: 'Back to start', nextNodeId: 'greet' },
+          { label: 'See you on the sand, Bella!', nextNodeId: null },
+        ],
+      },
+    },
+  },
+
+  kendall: {
+    id: 'kendall',
+    name: 'Kendall Star',
+    role: 'Lagoon Sunbather',
+    accent: '#f472b6',
+    photoUrl: '/src/assets/images/holo_sanctuary_kendall_1798215288879.jpg',
+    chromaKey: 'green',
+    viewCrops: KENDALL_SANCTUARY_CROPS,
+    quickLines: [
+      'The sunset water is silk-warm out here — teleport straight into the lagoon, Captain!',
+      'Love how quiet and free-spirited Solstice Cove feels after a long bridge watch.',
+    ],
+    startNodeId: 'greet',
+    nodes: {
+      greet: {
+        id: 'greet',
+        text: 'Hey Captain! Come wade out into the calm sanctuary surf — the amber sunset reflection across the turquoise water is mesmerizing from out here.',
+        choices: [
+          { label: 'Hop over to Sunny Cove Beach', nextNodeId: null, actionEvent: 'holo-goto-beach' },
+          { label: 'Hop over to Painted Sands Body-Art Cove', nextNodeId: null, actionEvent: 'holo-goto-beach_bodyart' },
+          { label: 'Catch you in the waves, Kendall!', nextNodeId: null },
+        ],
+      },
+    },
+  },
+
+  // HOLODECK — PAINTED SANDS COVE (Tropical UV Body-Art Festival Beach)
+  dua: {
+    id: 'dua',
+    name: 'Dua Vega',
+    role: 'Master Body-Art Artist',
+    accent: '#ec4899',
+    photoUrl: '/src/assets/images/holo_bodyart_dua_1798215291790.jpg',
+    chromaKey: 'green',
+    viewCrops: DUA_BODYART_CROPS,
+    quickLines: [
+      'Welcome to Painted Sands Cove, Captain — tonight everyone on the beach wears pure tropical body art!',
+      'Neon hibiscus, liquid gold waves, and waterproof UV pigments that glow right in the ocean!',
+    ],
+    startNodeId: 'greet',
+    nodes: {
+      greet: {
+        id: 'greet',
+        text: 'Welcome to Painted Sands Cove, Captain! Out here there are no swimsuits — only dazzling waterproof tropical body art painted head to toe in neon hibiscus, ocean waves, and shimmering gold!',
+        choices: [
+          { label: 'Tell me about the UV body-paint festival', nextNodeId: 'festival' },
+          { label: 'Visit Solstice Cove (Sun Sanctuary)', nextNodeId: null, actionEvent: 'holo-goto-beach_sanctuary' },
+          { label: 'Return to Sunny Cove Beach', nextNodeId: null, actionEvent: 'holo-goto-beach' },
+        ],
+      },
+      festival: {
+        id: 'festival',
+        text: 'We set up bamboo paint-bar tiki studios right along the twilight shore! Cara specializes in ultraviolet tribal filigree, Lily paints glowing botanical butterflies, and my specialty is turquoise-and-magenta hibiscus surf murals.',
+        choices: [
+          { label: 'Does the paint glow in the ocean?', nextNodeId: 'glow' },
+          { label: 'Incredible artistry, Dua!', nextNodeId: null },
+        ],
+      },
+      glow: {
+        id: 'glow',
+        text: 'Yes! Dive into the bioluminescent lagoon and watch the pigments shimmer alongside the glowing waves — you can teleport straight into the water or onto the illuminated festival boardwalk!',
+        choices: [
+          { label: 'Back to start', nextNodeId: 'greet' },
+          { label: 'Time to explore the festival!', nextNodeId: null },
+        ],
+      },
+    },
+  },
+
+  cara: {
+    id: 'cara',
+    name: 'Cara Skye',
+    role: 'UV Tribal Body-Art Model',
+    accent: '#a855f7',
+    photoUrl: '/src/assets/images/holo_sanctuary_hailey_1798215290194.jpg',
+    chromaKey: 'green',
+    viewCrops: HAILEY_SANCTUARY_CROPS,
+    bodyArtStyle: 'uv-tribal',
+    quickLines: [
+      'Check out these ultraviolet tribal swirls under the twilight lanterns, Captain!',
+      'Painted Sands Cove is the wildest tropical art beach in the entire Holodeck!',
+    ],
+    startNodeId: 'greet',
+    nodes: {
+      greet: {
+        id: 'greet',
+        text: 'Hey Captain! Just stepped out of the UV paint tiki booth — neon violet, electric magenta, and gold tribal waves from shoulders to ankles. What do you think?',
+        choices: [
+          { label: 'Looks electric! How do I visit the other coves?', nextNodeId: 'coves' },
+          { label: 'Want to tour the festival beach with me?', nextNodeId: 'follow' },
+          { label: 'Absolute masterpiece, Cara!', nextNodeId: null },
+        ],
+      },
+      coves: {
+        id: 'coves',
+        text: 'Take the western glowing archway for Sunny Cove’s bright midday bay, or the eastern archway for Solstice Cove’s secluded sunset sanctuary — or use your Context Command button anytime!',
+        choices: [
+          { label: 'Go to Solstice Cove', nextNodeId: null, actionEvent: 'holo-goto-beach_sanctuary' },
+          { label: 'Go to Sunny Cove', nextNodeId: null, actionEvent: 'holo-goto-beach' },
+        ],
+      },
+      follow: {
+        id: 'follow',
+        text: 'Count me in! Point at me, hit your Context Command button, and select "Follow Me" — I will stroll the glowing sands and swim the bioluminescent lagoon with you!',
+        choices: [
+          { label: 'Back to start', nextNodeId: 'greet' },
+          { label: 'Let’s enjoy the festival!', nextNodeId: null },
+        ],
+      },
+    },
+  },
+
+  lily: {
+    id: 'lily',
+    name: 'Lily Breeze',
+    role: 'Botanical Neon Body-Artist',
+    accent: '#22d3ee',
+    photoUrl: '/src/assets/images/holo_sanctuary_kendall_1798215288879.jpg',
+    chromaKey: 'green',
+    viewCrops: KENDALL_SANCTUARY_CROPS,
+    bodyArtStyle: 'botanical-neon',
+    quickLines: [
+      'Emerald vines, coral blossoms, and glowing turquoise waves — all hand-painted in UV body art!',
+      'Try the glowing beach cushions or wade into the bioluminescent surf, Captain!',
+    ],
+    startNodeId: 'greet',
+    nodes: {
+      greet: {
+        id: 'greet',
+        text: 'Hi Captain! Isn’t this bioluminescent dusk magic? Out here on Painted Sands Cove, every guest is a living canvas of glowing tropical flora and neon ocean currents!',
+        choices: [
+          { label: 'Visit Sunny Cove Beach', nextNodeId: null, actionEvent: 'holo-goto-beach' },
+          { label: 'Visit Solstice Cove Sanctuary', nextNodeId: null, actionEvent: 'holo-goto-beach_sanctuary' },
+          { label: 'Love the botanical body-art, Lily!', nextNodeId: null },
         ],
       },
     },

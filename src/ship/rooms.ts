@@ -9,7 +9,22 @@ export type RoomId =
   | 'airlock'
   | 'engineering';
 
-export type HolodeckProgramId = 'grid' | 'castle' | 'forest' | 'dragon_cave';
+export type HolodeckProgramId =
+  | 'grid'
+  | 'castle'
+  | 'forest'
+  | 'dragon_cave'
+  | 'beach'
+  | 'beach_sanctuary'
+  | 'beach_bodyart';
+
+export function isFantasyProgram(program: HolodeckProgramId): boolean {
+  return program === 'castle' || program === 'forest' || program === 'dragon_cave';
+}
+
+export function isTropicalProgram(program: HolodeckProgramId): boolean {
+  return program === 'beach' || program === 'beach_sanctuary' || program === 'beach_bodyart';
+}
 
 export interface HolodeckProgramDef {
   id: HolodeckProgramId;
@@ -190,6 +205,70 @@ export function getHolodeckHeight(program: HolodeckProgramId, x: number, z: numb
     return raw;
   }
 
+  // beach: Tropical sunlit sandy bay sloping smoothly into a wide turquoise ocean cove
+  if (program === 'beach') {
+    // Shoreline curve bows gently around z ≈ 3.0 (north z < 3 is turquoise sea, south z > 3 is golden beach & palm dunes)
+    const shoreZ = 3.2 + Math.sin(x * 0.08) * 2.2 - (x * x) * 0.0032;
+    const rel = z - shoreZ;
+    let baseH = 0;
+    if (rel >= 0) {
+      // Dry golden beach rising gently toward palm dunes
+      baseH = Math.min(2.15, rel * 0.068 + 0.0014 * rel * rel);
+    } else {
+      // Smooth sandy seabed sloping into wading shallows (-0.3..-0.85m) and deep swim bay (-1.55m)
+      baseH = Math.max(-1.65, rel * 0.088);
+    }
+
+    // Scenic rocky headland hills framing the far east & west ends of the bay
+    const westHeadland = 3.4 * Math.exp(-(((x + 36) * (x + 36)) / 140 + ((z - 12) * (z - 12)) / 240));
+    const eastHeadland = 3.1 * Math.exp(-(((x - 36) * (x - 36)) / 140 + ((z - 14) * (z - 14)) / 240));
+
+    // Keep Holodeck Arch terrace at (18, 20) gently flat
+    const archFlat = Math.max(0, Math.min(1, (Math.hypot(x - 18, z - 20) - 4.5) / 4.2));
+    const gentleRipple = 0.09 * Math.sin(x * 0.14) * Math.cos(z * 0.15) * archFlat;
+    return baseH + (westHeadland + eastHeadland) * archFlat + gentleRipple;
+  }
+
+  // beach_sanctuary: Secluded crescent golden-hour sun sanctuary with calm sheltered lagoon & gentle sand dunes
+  if (program === 'beach_sanctuary') {
+    const shoreZ = 2.4 + Math.cos(x * 0.075) * 2.6 - (x * x) * 0.0038;
+    const rel = z - shoreZ;
+    let baseH = 0;
+    if (rel >= 0) {
+      baseH = Math.min(2.35, rel * 0.064 + 0.0015 * rel * rel);
+    } else {
+      baseH = Math.max(-1.55, rel * 0.082);
+    }
+
+    // Sheltering lush privacy bluffs wrapping the east & west sides of the cove
+    const westBluff = 4.2 * Math.exp(-(((x + 34) * (x + 34)) / 130 + ((z - 10) * (z - 10)) / 220));
+    const eastBluff = 4.0 * Math.exp(-(((x - 35) * (x - 35)) / 130 + ((z - 11) * (z - 11)) / 220));
+    const southDune = 1.6 * Math.exp(-(((x * x) / 360) + (((z - 32) * (z - 32)) / 95)));
+
+    const archFlat = Math.max(0, Math.min(1, (Math.hypot(x - 16, z - 19) - 4.5) / 4.2));
+    const gentleRipple = 0.08 * Math.sin(x * 0.13) * Math.cos(z * 0.14) * archFlat;
+    return baseH + (westBluff + eastBluff + southDune) * archFlat + gentleRipple;
+  }
+
+  // beach_bodyart: Vibrant tropical twilight festival lagoon with amphitheater sand terrace & glowing shallows
+  if (program === 'beach_bodyart') {
+    const shoreZ = 2.8 - Math.sin(x * 0.09) * 2.1 - (x * x) * 0.0034;
+    const rel = z - shoreZ;
+    let baseH = 0;
+    if (rel >= 0) {
+      baseH = Math.min(2.1, rel * 0.062 + 0.0013 * rel * rel);
+    } else {
+      baseH = Math.max(-1.6, rel * 0.085);
+    }
+
+    const westRock = 3.6 * Math.exp(-(((x + 35) * (x + 35)) / 135 + ((z - 13) * (z - 13)) / 210));
+    const eastRock = 3.8 * Math.exp(-(((x - 35) * (x - 35)) / 135 + ((z - 12) * (z - 12)) / 210));
+
+    const archFlat = Math.max(0, Math.min(1, (Math.hypot(x - 16, z - 19) - 4.5) / 4.2));
+    const gentleRipple = 0.09 * Math.sin(x * 0.15) * Math.cos(z * 0.15) * archFlat;
+    return baseH + (westRock + eastRock) * archFlat + gentleRipple;
+  }
+
   return 0;
 }
 
@@ -251,6 +330,51 @@ export const HOLODECK_PROGRAMS: Record<HolodeckProgramId, HolodeckProgramDef> = 
       forest: { position: [17, 0.7, 17], rotationY: 35 },
     },
   },
+  beach: {
+    id: 'beach',
+    title: 'Sunny Cove Beach',
+    shortTitle: 'Sunny Cove',
+    subtitle: 'Golden sandy bay, warm turquoise ocean, and bustling swimmers',
+    accentHex: '#06b6d4',
+    fogColor: '#9edef5',
+    fogDensity: 0.004,
+    bounds: { minX: -42, maxX: 42, minZ: -40, maxZ: 38 },
+    defaultSpawn: { position: [0, 0.8, 15], rotationY: 0 },
+    spawnFromProgram: {
+      beach_sanctuary: { position: [-21, 0.9, 10.5], rotationY: -78 },
+      beach_bodyart: { position: [21, 0.9, 10.5], rotationY: 78 },
+    },
+  },
+  beach_sanctuary: {
+    id: 'beach_sanctuary',
+    title: 'Solstice Cove · Sun Sanctuary',
+    shortTitle: 'Solstice Cove',
+    subtitle: 'Secluded golden-hour clothing-optional bay, bamboo cabanas & calm sunset surf',
+    accentHex: '#f59e0b',
+    fogColor: '#e8b589',
+    fogDensity: 0.0046,
+    bounds: { minX: -42, maxX: 42, minZ: -40, maxZ: 38 },
+    defaultSpawn: { position: [0, 0.8, 14.5], rotationY: 0 },
+    spawnFromProgram: {
+      beach: { position: [20.5, 0.9, 10.5], rotationY: 78 },
+      beach_bodyart: { position: [-20.5, 0.9, 10.5], rotationY: -78 },
+    },
+  },
+  beach_bodyart: {
+    id: 'beach_bodyart',
+    title: 'Painted Sands · Body-Art Cove',
+    shortTitle: 'Painted Sands',
+    subtitle: 'Neon tropical body-art festival beach, UV paint studios & bioluminescent lagoon',
+    accentHex: '#ec4899',
+    fogColor: '#2c1646',
+    fogDensity: 0.0062,
+    bounds: { minX: -42, maxX: 42, minZ: -40, maxZ: 38 },
+    defaultSpawn: { position: [0, 0.8, 14.5], rotationY: 0 },
+    spawnFromProgram: {
+      beach: { position: [-20.5, 0.9, 10.5], rotationY: -78 },
+      beach_sanctuary: { position: [20.5, 0.9, 10.5], rotationY: 78 },
+    },
+  },
 };
 
 export function getHolodeckSpawn(target: HolodeckProgramId, fromProgram?: HolodeckProgramId): SpawnPoint {
@@ -258,22 +382,92 @@ export function getHolodeckSpawn(target: HolodeckProgramId, fromProgram?: Holode
   const base = (fromProgram && def.spawnFromProgram[fromProgram]) || def.defaultSpawn;
   const [sx, , sz] = base.position;
   return {
-    position: [sx, getHolodeckHeight(target, sx, sz), sz],
+    position: [sx, getRoomFloorHeight('holodeck', sx, sz, target), sz],
     rotationY: base.rotationY,
   };
 }
 
-export function getRoomFloorHeight(roomId: RoomId, x: number, z: number): number {
+export function isPointInWater(
+  roomId: RoomId,
+  x: number,
+  z: number,
+  programOverride?: HolodeckProgramId
+): boolean {
+  if (roomId === 'hydroponics') {
+    const onBridge = x >= -1.15 && x <= 1.15 && z >= 2.1 && z <= 6.7;
+    return !onBridge && getHydroponicsHeight(x, z) < -0.14;
+  }
+  if (roomId === 'holodeck') {
+    const prog = programOverride ?? activeHolodeckProgram;
+    const h = getHolodeckHeight(prog, x, z);
+    if (prog === 'beach') {
+      const onPier = x >= -14.4 && x <= -10.6 && z >= -12.2 && z <= 6.5;
+      return !onPier && h < 0.0;
+    }
+    if (prog === 'beach_sanctuary') {
+      const onDeck = x >= 8.2 && x <= 13.8 && z >= -9.2 && z <= 5.8;
+      return !onDeck && h < 0.0;
+    }
+    if (prog === 'beach_bodyart') {
+      const onStage = x >= -13.6 && x <= -8.4 && z >= -8.8 && z <= 5.6;
+      return !onStage && h < 0.0;
+    }
+    if (prog === 'castle') {
+      return Math.abs(x) > 4.6 && h < -0.18;
+    }
+    if (prog === 'forest') {
+      return h < -0.14;
+    }
+  }
+  return false;
+}
+
+export function getRoomFloorHeight(
+  roomId: RoomId,
+  x: number,
+  z: number,
+  programOverride?: HolodeckProgramId
+): number {
   if (roomId === 'hydroponics') {
     // Keep wooden footbridge deck across the narrow west edge of the lagoon elevated cleanly above water
     if (x >= -1.2 && x <= 1.2 && z >= 2.1 && z <= 6.7) {
       const bridgeArc = Math.cos(((z - 4.4) / 2.3) * (Math.PI / 2));
       return Math.max(getHydroponicsHeight(x, z), 0.14 + bridgeArc * 0.28);
     }
-    return getHydroponicsHeight(x, z);
+    // Wading comfortably inside the Bio-Dome lagoon keeps head & shoulders above water surface (-0.14m)
+    return Math.max(getHydroponicsHeight(x, z), -0.68);
   }
   if (roomId === 'holodeck') {
-    return getHolodeckHeight(activeHolodeckProgram, x, z);
+    const prog = programOverride ?? activeHolodeckProgram;
+    if (prog === 'beach') {
+      // Walkable wooden pier extending into the turquoise bay at x in [-14.4..-10.6], z in [-12.2..6.5]
+      if (x >= -14.4 && x <= -10.6 && z >= -12.2 && z <= 6.5) {
+        return Math.max(getHolodeckHeight('beach', x, z), 0.48);
+      }
+      // Natural ocean swimming buoyancy: wade on seabed in shallows, float/swim with eyes comfortably above waves in deeper water!
+      return Math.max(getHolodeckHeight('beach', x, z), -1.05);
+    }
+    if (prog === 'beach_sanctuary') {
+      // Walkable driftwood sunset sun-deck extending into the calm sanctuary lagoon
+      if (x >= 8.2 && x <= 13.8 && z >= -9.2 && z <= 5.8) {
+        return Math.max(getHolodeckHeight('beach_sanctuary', x, z), 0.46);
+      }
+      return Math.max(getHolodeckHeight('beach_sanctuary', x, z), -1.02);
+    }
+    if (prog === 'beach_bodyart') {
+      // Walkable illuminated festival boardwalk deck extending into the bioluminescent lagoon
+      if (x >= -13.6 && x <= -8.4 && z >= -8.8 && z <= 5.6) {
+        return Math.max(getHolodeckHeight('beach_bodyart', x, z), 0.48);
+      }
+      return Math.max(getHolodeckHeight('beach_bodyart', x, z), -1.04);
+    }
+    if (prog === 'castle') {
+      return Math.max(getHolodeckHeight('castle', x, z), -0.82);
+    }
+    if (prog === 'forest') {
+      return Math.max(getHolodeckHeight('forest', x, z), -0.78);
+    }
+    return getHolodeckHeight(prog, x, z);
   }
   return 0;
 }
@@ -353,7 +547,7 @@ export const ROOMS: Record<RoomId, RoomDefinition> = {
     title: 'Holodeck Simulator',
     shortTitle: 'Holodeck',
     deck: 'Deck 1 · Port Simulation Bay',
-    summary: "Holographic simulation chamber: Knights' Castle, Magic Forest, and Dragon's Cave.",
+    summary: 'Holographic simulation chamber featuring Fantasy Realm and Sunny Cove Beach programs.',
     accentHex: '#facc15',
     connections: ['corridor'],
     bounds: { minX: -42, maxX: 42, minZ: -42, maxZ: 42 },
@@ -502,7 +696,7 @@ export function isPointWalkable(roomId: RoomId, x: number, z: number): boolean {
   const room = ROOMS[roomId];
   if (!room) return false;
 
-  // Holodeck uses dynamic program bounds & fluid hazards (moat, fairy pool, lava channels)
+  // Holodeck uses dynamic program bounds — ALL water (moat, fairy pool, ocean bay) is freely teleportable!
   if (roomId === 'holodeck') {
     const prog = HOLODECK_PROGRAMS[activeHolodeckProgram];
     if (
@@ -515,9 +709,7 @@ export function isPointWalkable(roomId: RoomId, x: number, z: number): boolean {
     }
     const h = getHolodeckHeight(activeHolodeckProgram, x, z);
     if (activeHolodeckProgram === 'castle') {
-      // Keep player out of moat water (except across the wide stone drawbridge x in [-4.5..4.5])
-      if (Math.abs(x) > 4.6 && h < -0.25) return false;
-      // Keep out of solid castle corner tower footprints
+      // Moat water is fully swimmable/wadeable; only solid stone tower footprints block teleport
       const towers = [
         [-12, -16],
         [12, -16],
@@ -528,14 +720,14 @@ export function isPointWalkable(roomId: RoomId, x: number, z: number): boolean {
         if (Math.hypot(x - tx, z - tz) < 2.8) return false;
       }
     } else if (activeHolodeckProgram === 'forest') {
-      // Keep player out of deep fairy pool water and solid Spirit Tree core trunk
-      if (h < -0.18) return false;
+      // Fairy reflecting pool is fully wadeable; only solid Spirit Tree trunk blocks teleport
       if (Math.hypot(x, z + 5) < 2.4) return false;
     } else if (activeHolodeckProgram === 'dragon_cave') {
       // Keep player out of glowing molten lava pools and the center of Ignis's dragon body
       if (h < -0.1) return false;
       if (Math.hypot(x, z + 17) < 4.4) return false;
     }
+    // 'beach' & 'grid': entire beach and turquoise ocean bay are freely teleportable!
     return true;
   }
 
@@ -551,13 +743,7 @@ export function isPointWalkable(roomId: RoomId, x: number, z: number): boolean {
   if (roomId === 'observatory' && x > -1.0 && Math.hypot(x, z) > 5.05) {
     return false;
   }
-  // Hydroponics Water Lagoon: cannot stand underwater (y < -0.14) unless standing on the wooden footbridge!
-  if (roomId === 'hydroponics') {
-    const onBridge = x >= -1.1 && x <= 1.1 && z >= 2.1 && z <= 6.7;
-    if (!onBridge && getHydroponicsHeight(x, z) < -0.16) {
-      return false;
-    }
-  }
+  // Hydroponics Water Lagoon is now freely walkable/wadeable!
   for (const box of room.obstacles) {
     if (x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ) {
       return false;

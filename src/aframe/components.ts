@@ -1,14 +1,23 @@
 import {
+  HOLODECK_PROGRAMS,
   ROOMS,
+  getActiveHolodeckProgram,
   getHydroponicsHeight,
   getRoomFloorHeight,
+  isFantasyProgram,
+  isPointInWater,
   isPointWalkable,
+  isTropicalProgram,
   type RoomId,
 } from '../ship/rooms';
 import { shipTelemetry, type TelemetryChannel } from '../ship/telemetry';
 import { CREW_PROFILES, type DialogueChoice } from '../ship/dialogues';
+import { crewSim } from '../ship/crewSim';
 import { shipAudio } from './audio';
 import {
+  createContextMenuHeaderTexture,
+  createContextMenuItemTexture,
+  createCrewLocatorBoardTexture,
   createDialogueBoardTexture,
   createDialogueChoiceTexture,
   createDoorSignTexture,
@@ -123,6 +132,16 @@ export function registerShipAFrameComponents() {
   const THREE = AFRAME.THREE;
   // Live registry of all active teleport pads in the currently mounted room (used for magnetic cursor snapping)
   const activeTeleportPads = new Set<any>();
+  // Live hovered NPC tracking for Context Command Menu (updated by both Quest VR laser pointers & Desktop mouse cursor)
+  let hoveredNpcId: string | null = null;
+  let hoveredNpcEl: any = null;
+  let lastContextToggleAt = 0;
+  const triggerContextMenuToggle = () => {
+    const now = performance.now();
+    if (now - lastContextToggleAt < 240) return;
+    lastContextToggleAt = now;
+    window.dispatchEvent(new CustomEvent('ship-toggle-context-menu'));
+  };
 
   // 1. Studio PBR Environment & Renderer calibration (also supports live fog switching on room swap)
   AFRAME.registerComponent('ship-environment', {
@@ -280,6 +299,15 @@ export function registerShipAFrameComponents() {
         } else if (kind === 'sky-cavern') {
           map = getFantasySkyTexture('cavern');
           isUnlit = true;
+        } else if (kind === 'sky-beach') {
+          map = getFantasySkyTexture('beach');
+          isUnlit = true;
+        } else if (kind === 'sky-beach-sunset') {
+          map = getFantasySkyTexture('beach-sunset');
+          isUnlit = true;
+        } else if (kind === 'sky-beach-bodyart') {
+          map = getFantasySkyTexture('beach-bodyart');
+          isUnlit = true;
         } else if (kind === 'gas-giant') {
           map = getGasGiantTexture();
         } else if (kind === 'planet-ring') {
@@ -342,6 +370,7 @@ export function registerShipAFrameComponents() {
       this._quat = new THREE.Quaternion();
       this._pt = new THREE.Vector3();
       this._camLocalPos = new THREE.Vector3();
+      this._playerPos = new THREE.Vector3();
       this._padPos = new THREE.Vector3();
       this._snappedPos = new THREE.Vector3();
       this._arcSamples = Array.from({ length: 32 }, () => new THREE.Vector3());
@@ -426,15 +455,38 @@ export function registerShipAFrameComponents() {
         }
       };
 
-      // Find nearest magnetic teleport pad to a ground/cursor point (2D horizontal proximity)
+      // Helper to read current player horizontal world position (headset or rig)
+      this.getPlayerWorldPos = (out: any) => {
+        const cam = this.el.sceneEl?.camera;
+        if (cam) {
+          cam.getWorldPosition(out);
+        } else {
+          this.el.object3D.getWorldPosition(out);
+        }
+        return out;
+      };
+
+      // Distance-scaled snap radius: never traps the pad you are already on (< 1.15m),
+      // stays light up close, and grows more helpful the farther away the target pad is.
+      this.getEffectiveSnapRadius = (pad: any, playerPos: any, padPos: any) => {
+        const playerDist = Math.hypot(padPos.x - playerPos.x, padPos.z - playerPos.z);
+        if (playerDist < 1.15) return 0; // Do not stick to the spot the player is already standing/sitting on
+        const baseSnapR = pad.data?.snapRadius ?? 1.15;
+        const distScale = THREE.MathUtils.clamp(0.24 + ((playerDist - 1.15) / 5.5) * 1.06, 0.24, 1.35);
+        return baseSnapR * distScale;
+      };
+
+      // Find nearest magnetic teleport pad to a ground/cursor point (2D horizontal proximity, distance-scaled)
       this.findMagneticPadNearPoint = (x: number, z: number) => {
+        this.getPlayerWorldPos(this._playerPos);
         let bestPad: any = null;
         let bestDist = Infinity;
         activeTeleportPads.forEach((pad) => {
           if (!pad?.el?.object3D) return;
           pad.getWorldPos(this._padPos);
+          const snapR = this.getEffectiveSnapRadius(pad, this._playerPos, this._padPos);
+          if (snapR <= 0) return;
           const dist = Math.hypot(x - this._padPos.x, z - this._padPos.z);
-          const snapR = pad.data?.snapRadius ?? 1.15;
           if (dist <= snapR && dist < bestDist) {
             bestDist = dist;
             bestPad = pad;
@@ -443,26 +495,28 @@ export function registerShipAFrameComponents() {
         return bestPad;
       };
 
-      // Find nearest magnetic teleport pad in VR (checks both landing proximity AND 3D proximity to the arc beam for elevated chairs/stools)
+      // Find nearest magnetic teleport pad in VR (checks landing & 3D arc proximity, distance-scaled & ignores current pad)
       this.findMagneticPadForArc = (landX: number, landZ: number, sampleCount: number) => {
+        this.getPlayerWorldPos(this._playerPos);
         let bestPad: any = null;
         let bestScore = Infinity;
         activeTeleportPads.forEach((pad) => {
           if (!pad?.el?.object3D) return;
           pad.getWorldPos(this._padPos);
-          const snapR = pad.data?.snapRadius ?? 1.15;
+          const snapR = this.getEffectiveSnapRadius(pad, this._playerPos, this._padPos);
+          if (snapR <= 0) return;
 
           const landDist = Math.hypot(landX - this._padPos.x, landZ - this._padPos.z);
           let minArcDist = Infinity;
-          // Skip very start of beam right next to hand so nearby pads behind/beside hand don't steal aim
-          const startIdx = Math.min(4, sampleCount - 1);
+          // Skip initial beam segment near hand so close pads never steal distant aim
+          const startIdx = Math.min(7, sampleCount - 1);
           for (let i = startIdx; i < sampleCount; i++) {
             const d3 = this._arcSamples[i].distanceTo(this._padPos);
             if (d3 < minArcDist) minArcDist = d3;
           }
 
-          // Seat pads slightly above floor benefit strongly from 3D beam proximity
-          const score = Math.min(landDist, minArcDist * 1.08);
+          // Seat pads slightly above floor benefit from 3D beam proximity
+          const score = Math.min(landDist, minArcDist * 1.12);
           if (score <= snapR && score < bestScore) {
             bestScore = score;
             bestPad = pad;
@@ -526,7 +580,16 @@ export function registerShipAFrameComponents() {
         }, 65);
 
         shipAudio.unlockIfEnabled();
-        shipAudio.playChime(snappedPad?.data?.seat ? 480 : 410, snappedPad?.data?.seat ? 700 : 620);
+        if (!snappedPad?.data?.seat && isPointInWater(currentRoom, destX, destZ)) {
+          shipAudio.playWaterSplash();
+        } else {
+          shipAudio.playChime(snappedPad?.data?.seat ? 480 : 410, snappedPad?.data?.seat ? 700 : 620);
+        }
+        window.dispatchEvent(
+          new CustomEvent('ship-player-teleported', {
+            detail: { roomId: currentRoom, x: destX, z: destZ },
+          })
+        );
       };
 
       // Listen for floor click / teleport pad events (with magnetic snap on floor clicks!)
@@ -554,13 +617,19 @@ export function registerShipAFrameComponents() {
         }
       };
 
-      // Direct hover on a teleport-pad (Desktop & VR laser pointer)
+      // Direct hover on a teleport-pad (Desktop & VR laser pointer — ignores pad player is already occupying)
       this.onPadHover = (e: Event) => {
         if (this.activeHand) return;
         const detail = (e as CustomEvent).detail;
         if (detail && detail.visible && detail.pad?.el?.object3D) {
-          this.directHoveredPad = detail.pad;
           detail.pad.getWorldPos(this._snappedPos);
+          this.getPlayerWorldPos(this._playerPos);
+          const playerDist = Math.hypot(
+            this._snappedPos.x - this._playerPos.x,
+            this._snappedPos.z - this._playerPos.z
+          );
+          if (playerDist < 0.85) return; // Don't grab cursor onto the pad right beneath you
+          this.directHoveredPad = detail.pad;
           const isSeat = Boolean(detail.pad.data?.seat);
           const lockHex = isSeat ? 0xfde047 : 0x67e8f9;
           this.reticleGroup.position.set(this._snappedPos.x, this._snappedPos.y + 0.025, this._snappedPos.z);
@@ -616,7 +685,7 @@ export function registerShipAFrameComponents() {
       window.addEventListener('ship-floor-hover', this.onFloorHover);
       window.addEventListener('ship-pad-hover', this.onPadHover);
 
-      // Attach Oculus Quest Touch thumbstick listeners
+      // Attach Oculus Quest Touch thumbstick & Context Command buttons (Y on Left, B on Right)
       this.attachControllers = () => {
         const left = this.el.querySelector('#leftHand');
         const right = this.el.querySelector('#rightHand');
@@ -627,6 +696,7 @@ export function registerShipAFrameComponents() {
             this.leftAxes[1] = evt.detail.y || 0;
             this.handleStickTeleportState('left', this.leftAxes[1]);
           });
+          left.addEventListener('ybuttondown', () => triggerContextMenuToggle());
         }
         if (right) {
           right.addEventListener('thumbstickmoved', (evt: any) => {
@@ -634,6 +704,7 @@ export function registerShipAFrameComponents() {
             this.rightAxes[1] = evt.detail.y || 0;
             this.handleStickTeleportState('right', this.rightAxes[1]);
           });
+          right.addEventListener('bbuttondown', () => triggerContextMenuToggle());
         }
       };
 
@@ -691,28 +762,46 @@ export function registerShipAFrameComponents() {
         }
       }
 
-      // Compute & draw live Quest gentle 10%-curved teleport arc with magnetic pad snapping
+      // Compute & draw live Quest parabolic teleport arc aligned to the laser pointer (+10° launch pitch)
       if (this.activeHand) {
         const handEl = this.el.querySelector(this.activeHand === 'left' ? '#leftHand' : '#rightHand');
         if (!handEl || !handEl.object3D) return;
 
-        handEl.object3D.getWorldPosition(this._origin);
-        handEl.object3D.getWorldQuaternion(this._quat);
-        this._dir.set(0, 0, -1).applyQuaternion(this._quat).normalize();
+        // Read the exact world-space origin & direction from laser-controls' raycaster so the arc matches the pointer ray
+        const rcRay = handEl.components?.raycaster?.raycaster?.ray;
+        if (rcRay) {
+          this._origin.copy(rcRay.origin);
+          this._dir.copy(rcRay.direction).normalize();
+        } else {
+          handEl.object3D.getWorldPosition(this._origin);
+          handEl.object3D.getWorldQuaternion(this._quat);
+          this._dir.set(0, 0, -1).applyQuaternion(this._quat).normalize();
+        }
+
+        // Pitch the launch vector upward by exactly 10° relative to the controller's pointer ray
+        if (!this._upAxis) this._upAxis = new THREE.Vector3(0, 1, 0);
+        if (!this._rightAxis) this._rightAxis = new THREE.Vector3();
+        this._rightAxis.crossVectors(this._dir, this._upAxis);
+        if (this._rightAxis.lengthSq() > 0.0001) {
+          this._rightAxis.normalize();
+          this._dir.applyAxisAngle(this._rightAxis, THREE.MathUtils.degToRad(10)).normalize();
+        }
+
+        // Start cleanly at the front tip of the controller pointer
+        this._origin.addScaledVector(this._dir, 0.045);
 
         const roomId = this.data.roomId as RoomId;
-        // 10% curvature relative to the old gravity (-9.8 -> -0.98) & upward loft (+1.4 -> +0.14):
-        // Sleek near-straight beam with a subtle graceful parabolic droop, terrain-aware up to ~28m
-        const speed = 18.0;
-        const gravity = -0.98;
+        // Clean parabolic curve starting at 10° above the pointer ray, terrain-aware up to ~25m
+        const speed = 14.0;
+        const gravity = -5.4;
         const vx = this._dir.x * speed;
-        const vy = this._dir.y * speed + 0.14;
+        const vy = this._dir.y * speed;
         const vz = this._dir.z * speed;
         const halfG = 0.5 * gravity;
 
-        // Ray-march along the gentle curve to find exact terrain/deck ground intersection
-        const maxT = roomId === 'holodeck' ? 2.55 : 1.65;
-        const marchSteps = roomId === 'holodeck' ? 60 : 44;
+        // Ray-march along the curve to find exact terrain/deck ground intersection
+        const maxT = roomId === 'holodeck' ? 2.65 : 1.85;
+        const marchSteps = roomId === 'holodeck' ? 64 : 48;
         let tHit = maxT;
         let prevT = 0;
         for (let s = 1; s <= marchSteps; s++) {
@@ -2384,7 +2473,7 @@ export function registerShipAFrameComponents() {
     },
   });
 
-  // 19. 4-Directional Photorealistic Billboard Crew Member + 3D VR Interactive Branching Dialogue System
+  // 19. 4-Directional Photorealistic Billboard Crew Member + Quick Speech Bubble + Context Command Dialogue & Autonomous/Following Movement
   AFRAME.registerComponent('crew-sprite', {
     schema: {
       profileId: { type: 'string', default: 'scarlett' },
@@ -2393,7 +2482,14 @@ export function registerShipAFrameComponents() {
     init: function () {
       const profile = CREW_PROFILES[this.data.profileId] || CREW_PROFILES.scarlett;
       this.profile = profile;
-      this.facingRad = (this.data.facing * Math.PI) / 180;
+      this.isShipCrew = crewSim.isShipCrew(profile.id);
+      this.localFollow = false;
+      this.quickPhraseIdx = 0;
+      this.bubbleTimer = 0;
+      this.chatPartnerId = null as string | null;
+      this.chatTurnTimer = 0;
+      this.baseFacingRad = (this.data.facing * Math.PI) / 180;
+      this.facingRad = this.baseFacingRad;
       this.currentViewIdx = 0;
       this.dialogOpen = false;
       this.currentNodeId = profile.startNodeId;
@@ -2401,11 +2497,15 @@ export function registerShipAFrameComponents() {
       this._selfPos = new THREE.Vector3();
       this.phaseOffset = Math.random() * Math.PI * 2;
       this.choiceEls = [] as any[];
+      // Deterministic personal offset angle so multiple followers stand side-by-side naturally
+      let hash = 0;
+      for (let i = 0; i < profile.id.length; i++) hash = (hash * 31 + profile.id.charCodeAt(i)) % 360;
+      this.followAngleOffset = ((hash % 6) - 2.5) * 0.52;
 
       const group = new THREE.Group();
 
-      // Ground contact shadow disc
-      const shadowMesh = new THREE.Mesh(
+      // Ground contact shadow disc (hidden automatically while swimming in water)
+      this.shadowMesh = new THREE.Mesh(
         new THREE.CircleGeometry(0.48, 24),
         new THREE.MeshBasicMaterial({
           color: 0x000000,
@@ -2414,21 +2514,22 @@ export function registerShipAFrameComponents() {
           depthWrite: false,
         })
       );
-      shadowMesh.rotation.x = -Math.PI / 2;
-      shadowMesh.position.y = 0.015;
-      group.add(shadowMesh);
+      this.shadowMesh.rotation.x = -Math.PI / 2;
+      this.shadowMesh.position.y = 0.015;
+      group.add(this.shadowMesh);
 
-      // Interactive floor ring beneath crew member + subtle facing direction chevron
+      // Interactive floor / water-surface ring beneath crew member + subtle facing direction chevron
       this.ringMat = new THREE.MeshBasicMaterial({
         color: new THREE.Color(profile.accent),
         transparent: true,
         opacity: 0.42,
         side: THREE.DoubleSide,
       });
+      this.ringGroup = new THREE.Group();
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.52, 28), this.ringMat);
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.022;
-      group.add(ring);
+      this.ringGroup.add(ring);
 
       const chevronPivot = new THREE.Group();
       chevronPivot.rotation.y = this.facingRad;
@@ -2437,7 +2538,9 @@ export function registerShipAFrameComponents() {
       chevron.rotation.z = -Math.PI / 2;
       chevron.position.set(0, 0.024, 0.57);
       chevronPivot.add(chevron);
-      group.add(chevronPivot);
+      this.ringGroup.add(chevronPivot);
+      this.chevronPivot = chevronPivot;
+      group.add(this.ringGroup);
 
       // 4-Directional Photorealistic Billboard Container (0: Front, 1: Right, 2: Back, 3: Left)
       this.billboard = new THREE.Group();
@@ -2450,7 +2553,8 @@ export function registerShipAFrameComponents() {
         profile.name,
         profile.role,
         profile.accent,
-        profile.holoTint
+        profile.holoTint,
+        profile.bodyArtStyle
       );
       this.spriteMat = new THREE.MeshBasicMaterial({
         map: this.dirTextures[0],
@@ -2462,17 +2566,28 @@ export function registerShipAFrameComponents() {
       this.spriteMesh.position.y = 0.92;
       this.billboard.add(this.spriteMesh);
 
+      // Floating Quick-Phrase 3D Speech Bubble (shown on normal click or command acknowledgment!)
+      this.bubbleMat = new THREE.MeshBasicMaterial({
+        transparent: true,
+        opacity: 0.96,
+        side: THREE.DoubleSide,
+      });
+      this.bubbleMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.05, 0.62), this.bubbleMat);
+      this.bubbleMesh.position.set(0, 2.22, 0.06);
+      this.bubbleMesh.visible = false;
+      this.billboard.add(this.bubbleMesh);
+
       this.el.setObject3D('mesh', group);
       this.el.classList.add('clickable');
+      this.el.dataset.crewProfileId = profile.id;
 
-      // 3D Interactive Floating Dialogue Panel (Works seamlessly in Oculus Quest VR & Desktop!)
+      // 3D Interactive Floating Dialogue Panel (Opened via Context Command Button -> Open Dialogue!)
       const panelRoot = document.createElement('a-entity') as any;
       panelRoot.setAttribute('visible', 'false');
       panelRoot.setAttribute('position', '0 0 0');
       this.el.appendChild(panelRoot);
       this.panelRoot = panelRoot;
 
-      // Reply board (offset smoothly to the right side of the crew member at eye-level)
       const boardEl = document.createElement('a-plane') as any;
       boardEl.setAttribute('width', '1.96');
       boardEl.setAttribute('height', '0.78');
@@ -2481,7 +2596,6 @@ export function registerShipAFrameComponents() {
       panelRoot.appendChild(boardEl);
       this.boardEl = boardEl;
 
-      // Helper to refresh raycaster clickable targets
       this.refreshRaycasters = () => {
         window.requestAnimationFrame(() => {
           const sceneEl = this.el.sceneEl;
@@ -2492,7 +2606,6 @@ export function registerShipAFrameComponents() {
         });
       };
 
-      // Build 3 clickable choice buttons + 1 close button
       const buildChoiceButton = (slotIdx: number, isClose: boolean) => {
         const btn = document.createElement('a-plane') as any;
         const yPos = isClose ? 0.56 : 1.32 - slotIdx * 0.25;
@@ -2551,6 +2664,52 @@ export function registerShipAFrameComponents() {
       ];
       this.closeSlot = buildChoiceButton(3, true);
 
+      this.getCurrentRoomId = (): RoomId => {
+        const r = document.documentElement.dataset.room as RoomId | undefined;
+        return r && ROOMS[r] ? r : 'bridge';
+      };
+
+      this.showQuickPhrase = (customText?: string, durationSec = 5.2, turnToCaptain = true) => {
+        const fallback = 'Good to see you, Captain! Press the Command button if you want to talk or give orders.';
+        let phrase: string;
+        if (customText) {
+          phrase = customText;
+        } else {
+          const pool =
+            this.profile.quickLines && this.profile.quickLines.length > 0
+              ? this.profile.quickLines
+              : [fallback];
+          phrase = pool[this.quickPhraseIdx % pool.length] || fallback;
+          this.quickPhraseIdx++;
+        }
+        if (this.bubbleMat.map) {
+          this.bubbleMat.map.dispose();
+        }
+        this.bubbleMat.map = createSpeechBubbleTexture(
+          this.profile.name,
+          this.profile.role,
+          phrase,
+          this.profile.accent
+        );
+        this.bubbleMat.needsUpdate = true;
+        this.bubbleMesh.visible = true;
+        this.bubbleTimer = durationSec;
+
+        // Turn immediately toward Captain while speaking directly to Captain
+        if (turnToCaptain) {
+          const cam = this.el.sceneEl?.camera;
+          if (cam) {
+            cam.getWorldPosition(this._camPos);
+            this.el.object3D.getWorldPosition(this._selfPos);
+            this.facingRad = Math.atan2(
+              this._camPos.x - this._selfPos.x,
+              this._camPos.z - this._selfPos.z
+            );
+            if (this.chevronPivot) this.chevronPivot.rotation.y = this.facingRad;
+          }
+        }
+      };
+
       this.renderNode = (nodeId: string) => {
         const node = this.profile.nodes[nodeId];
         if (!node) return;
@@ -2596,8 +2755,30 @@ export function registerShipAFrameComponents() {
       };
 
       this.openDialogue = () => {
+        if (this.isShipCrew) crewSim.cancelEncounterFor(this.profile.id);
+        this.chatPartnerId = null;
+        this.chatTurnTimer = 0;
         window.dispatchEvent(new CustomEvent('ship-dialogue-opened', { detail: { id: this.profile.id } }));
         this.dialogOpen = true;
+        this.bubbleMesh.visible = false;
+        this.bubbleTimer = 0;
+
+        // Turn immediately to face the Captain when conversation begins
+        const cam = this.el.sceneEl?.camera;
+        if (cam) {
+          cam.getWorldPosition(this._camPos);
+          this.el.object3D.getWorldPosition(this._selfPos);
+          this.facingRad = Math.atan2(
+            this._camPos.x - this._selfPos.x,
+            this._camPos.z - this._selfPos.z
+          );
+          if (this.chevronPivot) this.chevronPivot.rotation.y = this.facingRad;
+          if (this.currentViewIdx !== 0 && this.dirTextures?.[0]) {
+            this.currentViewIdx = 0;
+            this.spriteMat.map = this.dirTextures[0];
+            this.spriteMat.needsUpdate = true;
+          }
+        }
         this.panelRoot.setAttribute('visible', 'true');
         this.renderNode(this.profile.startNodeId);
       };
@@ -2617,31 +2798,211 @@ export function registerShipAFrameComponents() {
         }
       };
 
-      this.onEnter = () => {
-        this.ringMat.opacity = 0.9;
-      };
-      this.onLeave = () => {
-        this.ringMat.opacity = 0.42;
-      };
-      this.onClick = (evt: Event) => {
-        if (evt.target !== this.el) return;
-        shipAudio.unlockIfEnabled();
-        if (this.dialogOpen) {
-          shipAudio.playChime(380, 300);
-          this.closeDialogue();
-        } else {
-          shipAudio.playChime(480, 720);
+      this.onOpenNpcDialogue = (e: Event) => {
+        const targetId = (e as CustomEvent).detail?.profileId;
+        if (targetId === this.profile.id) {
+          shipAudio.unlockIfEnabled();
+          shipAudio.playChime(500, 760);
           this.openDialogue();
         }
       };
 
+      this.onNpcCommand = (e: Event) => {
+        const detail = (e as CustomEvent).detail as { profileId?: string; action?: string } | undefined;
+        if (!detail || detail.profileId !== this.profile.id) return;
+        const pos = this.el.object3D.position;
+        const roomId = this.getCurrentRoomId();
+        const facingDeg = (this.facingRad * 180) / Math.PI;
+        this.chatPartnerId = null;
+        this.chatTurnTimer = 0;
+
+        if (detail.action === 'follow') {
+          if (this.isShipCrew) {
+            crewSim.setCrewMode(this.profile.id, 'following', roomId, pos.x, pos.z, facingDeg);
+          } else {
+            this.localFollow = true;
+          }
+          this.showQuickPhrase('Right behind you, Captain! Lead the way — I will follow you anywhere.');
+        } else if (detail.action === 'wait') {
+          if (this.isShipCrew) {
+            crewSim.setCrewMode(this.profile.id, 'waiting', roomId, pos.x, pos.z, facingDeg);
+          } else {
+            this.localFollow = false;
+          }
+          this.showQuickPhrase('Understood, Captain! I will hold position right here until you need me.');
+        } else if (detail.action === 'schedule') {
+          if (this.isShipCrew) {
+            const st = crewSim.setCrewMode(this.profile.id, 'schedule', roomId, pos.x, pos.z, facingDeg);
+            this.showQuickPhrase(`Aye, Captain! Returning to my duty schedule: ${st?.currentTask || 'ship patrol'}.`);
+          }
+        } else if (detail.action === 'status') {
+          if (this.isShipCrew) {
+            const st = crewSim.getCrewState(this.profile.id);
+            const modeLabel =
+              st?.mode === 'following'
+                ? 'Escorting Captain'
+                : st?.mode === 'waiting'
+                  ? 'Standing By'
+                  : 'Autonomous Duty Schedule';
+            this.showQuickPhrase(`Status: ${modeLabel}. Current task: ${st?.currentTask || 'On watch'}.`, 6.2);
+          } else {
+            this.showQuickPhrase(`${this.profile.role} · ${this.localFollow ? 'Currently accompanying you!' : 'Relaxing in the simulation.'}`, 5.5);
+          }
+        }
+      };
+
+      this.onCrewChatter = (e: Event) => {
+        const detail = (e as CustomEvent).detail as
+          | { speakerId?: string; partnerId?: string; text?: string; durationSec?: number }
+          | undefined;
+        if (!detail || this.dialogOpen) return;
+        const dur = detail.durationSec || 4.1;
+        if (detail.speakerId === this.profile.id && detail.text) {
+          this.chatPartnerId = detail.partnerId || null;
+          this.chatTurnTimer = dur + 0.8;
+          this.showQuickPhrase(detail.text, dur, false);
+        } else if (detail.partnerId === this.profile.id) {
+          this.chatPartnerId = detail.speakerId || null;
+          this.chatTurnTimer = dur + 0.8;
+        }
+      };
+
+      this.onEnter = () => {
+        this.ringMat.opacity = 0.92;
+        hoveredNpcId = this.profile.id;
+        hoveredNpcEl = this.el;
+      };
+      this.onLeave = () => {
+        this.ringMat.opacity = 0.42;
+        if (hoveredNpcEl === this.el) {
+          hoveredNpcId = null;
+          hoveredNpcEl = null;
+        }
+      };
+      // Normal click speaks a quick conversational greeting bubble; Context Command Button opens full Dialogue & Orders!
+      this.onClick = (evt: Event) => {
+        if (evt.target !== this.el) return;
+        shipAudio.unlockIfEnabled();
+        if (this.isShipCrew) crewSim.cancelEncounterFor(this.profile.id);
+        this.chatPartnerId = null;
+        this.chatTurnTimer = 0;
+        if (this.dialogOpen) {
+          shipAudio.playChime(380, 300);
+          this.closeDialogue();
+        } else {
+          shipAudio.playChime(470, 680);
+          this.showQuickPhrase();
+        }
+      };
+
       window.addEventListener('ship-dialogue-opened', this.onOtherDialogueOpened);
+      window.addEventListener('ship-open-npc-dialogue', this.onOpenNpcDialogue);
+      window.addEventListener('ship-npc-command', this.onNpcCommand);
+      window.addEventListener('ship-crew-chatter', this.onCrewChatter);
       this.el.addEventListener('mouseenter', this.onEnter);
       this.el.addEventListener('mouseleave', this.onLeave);
       this.el.addEventListener('click', this.onClick);
     },
-    tick: function (time: number) {
+    tick: function (time: number, deltaMs: number) {
+      const dt = Math.min((deltaMs || 16) / 1000, 0.08);
       const cam = this.el.sceneEl?.camera;
+      const roomId = this.getCurrentRoomId();
+      const pos = this.el.object3D.position;
+
+      // Hide quick speech bubble after timeout
+      if (this.bubbleTimer > 0) {
+        this.bubbleTimer -= dt;
+        if (this.bubbleTimer <= 0) {
+          this.bubbleMesh.visible = false;
+        }
+      }
+      if (this.chatTurnTimer > 0) {
+        this.chatTurnTimer -= dt;
+        if (this.chatTurnTimer <= 0) {
+          this.chatPartnerId = null;
+        }
+      }
+
+      // Autonomous walking & Follow Me navigation (runs smoothly in real time!)
+      let isMoving = false;
+      let moveYaw = this.facingRad;
+      const shipState = this.isShipCrew ? crewSim.getCrewState(this.profile.id) : undefined;
+      const activeEnc = this.isShipCrew ? crewSim.getActiveEncounterFor(this.profile.id) : null;
+      const isChattingNow = activeEnc?.stage === 'chatting';
+      const isFollowing = shipState ? shipState.mode === 'following' : this.localFollow;
+
+      if (isFollowing && cam && !this.dialogOpen) {
+        cam.getWorldPosition(this._camPos);
+        const dxToPlayer = this._camPos.x - pos.x;
+        const dzToPlayer = this._camPos.z - pos.z;
+        const distToPlayer = Math.hypot(dxToPlayer, dzToPlayer);
+
+        if (distToPlayer > 2.25) {
+          const approachAngle = Math.atan2(dxToPlayer, dzToPlayer) + this.followAngleOffset * 0.35;
+          const desiredX = this._camPos.x - Math.sin(approachAngle) * 1.75;
+          const desiredZ = this._camPos.z - Math.cos(approachAngle) * 1.75;
+          const mdx = desiredX - pos.x;
+          const mdz = desiredZ - pos.z;
+          const mDist = Math.hypot(mdx, mdz);
+          if (mDist > 0.15) {
+            const speed = distToPlayer > 7.5 ? 3.8 : 2.15;
+            const step = Math.min(mDist, speed * dt);
+            const nx = pos.x + (mdx / mDist) * step;
+            const nz = pos.z + (mdz / mDist) * step;
+            if (isPointWalkable(roomId, nx, nz) || distToPlayer > 5.0) {
+              pos.x = nx;
+              pos.z = nz;
+              pos.y = getRoomFloorHeight(roomId, nx, nz);
+              isMoving = true;
+              moveYaw = Math.atan2(mdx, mdz);
+              if (this.isShipCrew) {
+                crewSim.updateLivePosition(
+                  this.profile.id,
+                  roomId,
+                  nx,
+                  nz,
+                  (moveYaw * 180) / Math.PI
+                );
+              }
+            }
+          }
+        }
+      } else if (
+        shipState &&
+        shipState.mode === 'schedule' &&
+        !this.dialogOpen &&
+        !isChattingNow &&
+        !(this.bubbleTimer > 0 && !this.chatPartnerId)
+      ) {
+        const dx = shipState.targetX - pos.x;
+        const dz = shipState.targetZ - pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.25) {
+          const speed = 1.25;
+          const step = Math.min(dist, speed * dt);
+          const nx = pos.x + (dx / dist) * step;
+          const nz = pos.z + (dz / dist) * step;
+          pos.x = nx;
+          pos.z = nz;
+          pos.y = getRoomFloorHeight(roomId, nx, nz);
+          isMoving = true;
+          moveYaw = Math.atan2(dx, dz);
+          crewSim.updateLivePosition(
+            this.profile.id,
+            roomId,
+            nx,
+            nz,
+            (moveYaw * 180) / Math.PI
+          );
+        } else if (shipState.exitingToRoom) {
+          // Reached the exit bulkhead doorway -> transition cleanly into the next compartment!
+          crewSim.completeRoomExit(this.profile.id);
+          return;
+        } else {
+          this.baseFacingRad = (shipState.targetFacing * Math.PI) / 180;
+        }
+      }
+
       if (cam) {
         cam.getWorldPosition(this._camPos);
         this.el.object3D.getWorldPosition(this._selfPos);
@@ -2654,7 +3015,44 @@ export function registerShipAFrameComponents() {
           this.panelRoot.object3D.rotation.y = camAngle;
         }
 
-        // Compute camera angle relative to the character's world facing orientation
+        // If engaged in a crew-to-crew social conversation, face her conversation partner!
+        let partnerAngle: number | null = null;
+        if (!this.dialogOpen && !isMoving && this.isShipCrew) {
+          const pid = isChattingNow && activeEnc
+            ? activeEnc.partnerId
+            : this.chatTurnTimer > 0
+              ? this.chatPartnerId
+              : null;
+          if (pid) {
+            const pState = crewSim.getCrewState(pid);
+            if (pState && pState.roomId === roomId) {
+              partnerAngle = Math.atan2(pState.x - pos.x, pState.z - pos.z);
+            }
+          }
+        }
+
+        // Turn toward Captain while talking/greeting, face partner during crew chat, face walk yaw while moving
+        const desiredFacing = this.dialogOpen
+          ? camAngle
+          : partnerAngle !== null
+            ? partnerAngle
+            : this.bubbleTimer > 0
+              ? camAngle
+              : isMoving
+                ? moveYaw
+                : isFollowing
+                  ? camAngle
+                  : this.baseFacingRad;
+
+        let turnDiff = desiredFacing - this.facingRad;
+        while (turnDiff > Math.PI) turnDiff -= Math.PI * 2;
+        while (turnDiff < -Math.PI) turnDiff += Math.PI * 2;
+        this.facingRad += turnDiff * Math.min(1, dt * (this.dialogOpen || isMoving || partnerAngle !== null ? 9 : 3.8));
+        if (this.chevronPivot) {
+          this.chevronPivot.rotation.y = this.facingRad;
+        }
+
+        // Compute camera angle relative to the character's current facing orientation
         let rel = camAngle - this.facingRad;
         while (rel > Math.PI) rel -= Math.PI * 2;
         while (rel < -Math.PI) rel += Math.PI * 2;
@@ -2678,15 +3076,31 @@ export function registerShipAFrameComponents() {
         }
       }
 
-      // Gentle idle breathing bob
+      // Water buoyancy & gentle walking/swimming bob
+      const inWater = isPointInWater(roomId, pos.x, pos.z);
+      if (this.shadowMesh) this.shadowMesh.visible = !inWater;
+      if (this.ringGroup) {
+        this.ringGroup.position.y = inWater ? Math.max(0.02, -pos.y + 0.03) : 0;
+      }
+
       const t = time * 0.002 + this.phaseOffset;
-      this.spriteMesh.position.y = 0.92 + Math.sin(t) * 0.015;
+      const walkBob = isMoving ? Math.abs(Math.sin(time * 0.011 + this.phaseOffset)) * 0.048 : 0;
+      const waterBob = inWater ? Math.sin(t * 1.4) * 0.045 : Math.sin(t) * 0.015;
+      this.spriteMesh.position.y = 0.92 + waterBob + walkBob;
     },
     remove: function () {
+      if (hoveredNpcEl === this.el) {
+        hoveredNpcId = null;
+        hoveredNpcEl = null;
+      }
       window.removeEventListener('ship-dialogue-opened', this.onOtherDialogueOpened);
+      window.removeEventListener('ship-open-npc-dialogue', this.onOpenNpcDialogue);
+      window.removeEventListener('ship-npc-command', this.onNpcCommand);
+      window.removeEventListener('ship-crew-chatter', this.onCrewChatter);
       this.el.removeEventListener('mouseenter', this.onEnter);
       this.el.removeEventListener('mouseleave', this.onLeave);
       this.el.removeEventListener('click', this.onClick);
+      if (this.bubbleMat?.map) this.bubbleMat.map.dispose();
       if (this.dirTextures) {
         this.dirTextures.forEach((tex: any) => tex?.dispose?.());
       }
@@ -3670,6 +4084,759 @@ export function registerShipAFrameComponents() {
       group.add(back);
 
       this.el.setObject3D('mesh', group);
+    },
+  });
+
+  // 32. Dynamic Autonomous & Persistent Ship Crew Spawner (Renders whichever of the 6 ship crew are currently in this room!)
+  AFRAME.registerComponent('room-crew-manager', {
+    schema: {
+      roomId: { type: 'string', default: 'bridge' },
+    },
+    init: function () {
+      this.spawnedMap = new Map<string, HTMLElement>();
+
+      this.syncCrew = () => {
+        const roomId = this.data.roomId as RoomId;
+        const present = crewSim.getCrewInRoom(roomId);
+        const presentIds = new Set(present.map((c) => c.id));
+        let changed = false;
+
+        // Remove crew who walked out through a doorway into another room
+        this.spawnedMap.forEach((el: HTMLElement, id: string) => {
+          if (!presentIds.has(id)) {
+            if (el.parentNode) el.parentNode.removeChild(el);
+            this.spawnedMap.delete(id);
+            changed = true;
+          }
+        });
+
+        // Spawn crew currently in (or newly arriving to) this compartment
+        present.forEach((st) => {
+          if (!this.spawnedMap.has(st.id)) {
+            const crewEl = document.createElement('a-entity');
+            const y = getRoomFloorHeight(roomId, st.x, st.z);
+            crewEl.setAttribute('position', `${st.x.toFixed(2)} ${y.toFixed(2)} ${st.z.toFixed(2)}`);
+            crewEl.setAttribute('crew-sprite', `profileId: ${st.id}; facing: ${st.facing}`);
+            this.el.appendChild(crewEl);
+            this.spawnedMap.set(st.id, crewEl);
+            changed = true;
+          }
+        });
+
+        if (changed) {
+          window.requestAnimationFrame(() => {
+            const sceneEl = this.el.sceneEl;
+            if (!sceneEl) return;
+            sceneEl.querySelectorAll('[raycaster]').forEach((rcEl: any) => {
+              rcEl.components?.raycaster?.refreshObjects?.();
+            });
+          });
+        }
+      };
+
+      this.unsubscribe = crewSim.subscribe(this.syncCrew);
+      this.syncCrew();
+    },
+    remove: function () {
+      this.unsubscribe?.();
+      this.spawnedMap?.clear?.();
+    },
+  });
+
+  // 33. Universal 3D Spatial Context Command Menu & 3D VR Crew Locator (Quest B Right / Y Left & Desktop C / Right-Click / Dock Button!)
+  AFRAME.registerComponent('context-command-menu', {
+    init: function () {
+      this.isOpen = false;
+      this.locatorOpen = false;
+      this._camPos = new THREE.Vector3();
+      this._camDir = new THREE.Vector3();
+      this._camQuat = new THREE.Quaternion();
+      this.activeItems = [] as Array<{
+        label: string;
+        sublabel: string;
+        accent: string;
+        isClose?: boolean;
+        onSelect: () => void;
+      }>;
+
+      const root = document.createElement('a-entity') as any;
+      root.setAttribute('visible', 'false');
+      this.el.appendChild(root);
+      this.root = root;
+
+      // Header Plaque (depthTest: false + high renderOrder so NPCs or walls NEVER occlude it in VR!)
+      const headerEl = document.createElement('a-plane') as any;
+      headerEl.setAttribute('width', '1.56');
+      headerEl.setAttribute('height', '0.32');
+      headerEl.setAttribute('position', '0 0.58 0');
+      headerEl.setAttribute('material', 'shader: flat; transparent: true; side: double; depthTest: false; depthWrite: false');
+      root.appendChild(headerEl);
+      this.headerEl = headerEl;
+
+      // 7 Reusable Interactive Command Slots
+      const MAX_SLOTS = 7;
+      this.slots = [];
+      for (let i = 0; i < MAX_SLOTS; i++) {
+        const btn = document.createElement('a-plane') as any;
+        btn.setAttribute('width', '1.56');
+        btn.setAttribute('height', '0.22');
+        btn.setAttribute('position', `0 ${(0.28 - i * 0.242).toFixed(3)} 0.01`);
+        btn.setAttribute('material', 'shader: flat; transparent: true; side: double; depthTest: false; depthWrite: false');
+        btn.setAttribute('visible', 'false');
+
+        const setTex = (
+          label: string,
+          sublabel: string,
+          accent: string,
+          hovered: boolean,
+          isClose: boolean
+        ) => {
+          const mesh = btn.getObject3D('mesh');
+          if (!mesh) return;
+          mesh.renderOrder = 1802;
+          if (mesh.material.map) mesh.material.map.dispose();
+          mesh.material.map = createContextMenuItemTexture(label, sublabel, accent, hovered, isClose);
+          mesh.material.needsUpdate = true;
+        };
+
+        btn.addEventListener('mouseenter', () => {
+          const item = this.activeItems[i];
+          if (!item || !this.isOpen || this.locatorOpen) return;
+          setTex(item.label, item.sublabel, item.accent, true, Boolean(item.isClose));
+        });
+        btn.addEventListener('mouseleave', () => {
+          const item = this.activeItems[i];
+          if (!item || !this.isOpen || this.locatorOpen) return;
+          setTex(item.label, item.sublabel, item.accent, false, Boolean(item.isClose));
+        });
+        btn.addEventListener('click', (evt: Event) => {
+          evt.stopPropagation();
+          const item = this.activeItems[i];
+          if (!item || !this.isOpen || this.locatorOpen) return;
+          shipAudio.unlockIfEnabled();
+          if (item.isClose) {
+            shipAudio.playChime(360, 260);
+            this.closeMenu();
+          } else {
+            shipAudio.playChime(540, 820);
+            this.closeMenu();
+            item.onSelect();
+          }
+        });
+
+        root.appendChild(btn);
+        this.slots.push({ el: btn, setTex });
+      }
+
+      // Dedicated 3D Holographic Crew Locator Board (always rendered cleanly on top in VR — never hidden behind NPCs!)
+      const locatorBoardEl = document.createElement('a-plane') as any;
+      locatorBoardEl.setAttribute('width', '2.04');
+      locatorBoardEl.setAttribute('height', '1.53');
+      locatorBoardEl.setAttribute('position', '0 0.14 0');
+      locatorBoardEl.setAttribute(
+        'material',
+        'shader: flat; transparent: true; side: double; depthTest: false; depthWrite: false'
+      );
+      locatorBoardEl.setAttribute('visible', 'false');
+      root.appendChild(locatorBoardEl);
+      this.locatorBoardEl = locatorBoardEl;
+
+      const locatorCloseEl = document.createElement('a-plane') as any;
+      locatorCloseEl.setAttribute('width', '1.18');
+      locatorCloseEl.setAttribute('height', '0.23');
+      locatorCloseEl.setAttribute('position', '0 -0.78 0.02');
+      locatorCloseEl.setAttribute(
+        'material',
+        'shader: flat; transparent: true; side: double; depthTest: false; depthWrite: false'
+      );
+      locatorCloseEl.setAttribute('visible', 'false');
+
+      const setLocatorCloseTex = (hovered: boolean) => {
+        const mesh = locatorCloseEl.getObject3D('mesh');
+        if (!mesh) return;
+        mesh.renderOrder = 1805;
+        if (mesh.material.map) mesh.material.map.dispose();
+        mesh.material.map = createContextMenuItemTexture('CLOSE CREW LOCATOR', '', '#38bdf8', hovered, true);
+        mesh.material.needsUpdate = true;
+      };
+      this.setLocatorCloseTex = setLocatorCloseTex;
+
+      locatorCloseEl.addEventListener('mouseenter', () => {
+        if (!this.locatorOpen) return;
+        setLocatorCloseTex(true);
+      });
+      locatorCloseEl.addEventListener('mouseleave', () => {
+        if (!this.locatorOpen) return;
+        setLocatorCloseTex(false);
+      });
+      locatorCloseEl.addEventListener('click', (evt: Event) => {
+        evt.stopPropagation();
+        if (!this.locatorOpen) return;
+        shipAudio.unlockIfEnabled();
+        shipAudio.playChime(360, 260);
+        this.closeMenu();
+      });
+      root.appendChild(locatorCloseEl);
+      this.locatorCloseEl = locatorCloseEl;
+
+      this.refreshRaycasters = () => {
+        window.requestAnimationFrame(() => {
+          const sceneEl = this.el.sceneEl;
+          if (!sceneEl) return;
+          sceneEl.querySelectorAll('[raycaster]').forEach((rcEl: any) => {
+            rcEl.components?.raycaster?.refreshObjects?.();
+          });
+        });
+      };
+
+      // Helper to position floating 3D panel directly in front of camera at eye level
+      this.placeInFrontOfCamera = (distance: number, yOffset: number) => {
+        const cam = this.el.sceneEl?.camera;
+        if (!cam) return false;
+        cam.getWorldPosition(this._camPos);
+        cam.getWorldQuaternion(this._camQuat);
+        this._camDir.set(0, 0, -1).applyQuaternion(this._camQuat);
+        this._camDir.y = 0;
+        if (this._camDir.lengthSq() < 0.001) this._camDir.set(0, 0, -1);
+        this._camDir.normalize();
+
+        const mx = this._camPos.x + this._camDir.x * distance;
+        const my = this._camPos.y + yOffset;
+        const mz = this._camPos.z + this._camDir.z * distance;
+        const faceYaw = Math.atan2(this._camPos.x - mx, this._camPos.z - mz);
+
+        this.root.object3D.position.set(mx, my, mz);
+        this.root.object3D.rotation.set(0, faceYaw, 0);
+        return true;
+      };
+
+      // Detect if player's Quest laser pointer OR Desktop mouse cursor is currently pointing at an NPC
+      this.detectPointedNpc = (): { profileId: string; el: any } | null => {
+        const sceneEl = this.el.sceneEl;
+        if (sceneEl) {
+          const rcEls = sceneEl.querySelectorAll('[raycaster]');
+          for (let i = 0; i < rcEls.length; i++) {
+            const rc = (rcEls[i] as any).components?.raycaster;
+            const hitEls: any[] = rc?.intersectedEls || [];
+            for (const h of hitEls) {
+              const pid = h?.dataset?.crewProfileId || h?.components?.['crew-sprite']?.data?.profileId;
+              if (pid) return { profileId: pid, el: h };
+            }
+          }
+        }
+        if (hoveredNpcId && hoveredNpcEl && hoveredNpcEl.isConnected) {
+          return { profileId: hoveredNpcId, el: hoveredNpcEl };
+        }
+        return null;
+      };
+
+      // Detect if player's Quest laser pointer OR Desktop mouse cursor is currently pointing at the Holodeck Arch
+      this.detectPointedArch = (): boolean => {
+        const sceneEl = this.el.sceneEl;
+        if (!sceneEl) return false;
+        const archEl = document.querySelector('#holodeckArchGroup') as any;
+        if (!archEl || archEl.object3D?.visible === false || archEl.getAttribute('visible') === false || archEl.getAttribute('visible') === 'false') {
+          return false;
+        }
+        const rcEls = sceneEl.querySelectorAll('[raycaster]');
+        for (let i = 0; i < rcEls.length; i++) {
+          const rc = (rcEls[i] as any).components?.raycaster;
+          const hitEls: any[] = rc?.intersectedEls || [];
+          for (const h of hitEls) {
+            if (h === archEl || h?.dataset?.isHolodeckArch === 'true' || h?.closest?.('#holodeckArchGroup')) {
+              return true;
+            }
+          }
+        }
+        return false;
+      };
+
+      this.summonHolodeckArch = () => {
+        const archEl = document.querySelector('#holodeckArchGroup') as any;
+        if (!archEl || !archEl.components?.['holodeck-arch-controller']) {
+          window.dispatchEvent(
+            new CustomEvent('ship-notice', {
+              detail: { message: 'Holodeck Arch is already materialized inside the Hologrid.' },
+            })
+          );
+          return;
+        }
+        window.dispatchEvent(new CustomEvent('ship-summon-holodeck-arch', { detail: { moveInFront: true } }));
+      };
+
+      this.dismissHolodeckArch = () => {
+        window.dispatchEvent(new CustomEvent('ship-dismiss-holodeck-arch'));
+      };
+
+      this.renderLocatorBoardTexture = () => {
+        const bMesh = this.locatorBoardEl.getObject3D('mesh');
+        if (!bMesh) return false;
+        bMesh.renderOrder = 1800;
+        if (bMesh.material.map) bMesh.material.map.dispose();
+        bMesh.material.map = createCrewLocatorBoardTexture(crewSim.getCrewLocatorRows());
+        bMesh.material.needsUpdate = true;
+        return true;
+      };
+
+      this.showCrewLocator = () => {
+        if (!this.placeInFrontOfCamera(2.35, -0.02)) return;
+        this.headerEl.setAttribute('visible', 'false');
+        this.slots.forEach((s: any) => {
+          s.el.setAttribute('visible', 'false');
+          s.el.classList.remove('clickable');
+        });
+        this.locatorBoardEl.setAttribute('visible', 'true');
+        this.locatorCloseEl.setAttribute('visible', 'true');
+        this.locatorCloseEl.classList.add('clickable');
+        this.root.setAttribute('visible', 'true');
+        this.isOpen = true;
+        this.locatorOpen = true;
+
+        const applyLocatorVisuals = () => {
+          this.renderLocatorBoardTexture();
+          this.setLocatorCloseTex(false);
+          this.refreshRaycasters();
+        };
+
+        if (this.locatorBoardEl.getObject3D('mesh')) applyLocatorVisuals();
+        else window.setTimeout(applyLocatorVisuals, 40);
+      };
+
+      this.closeMenu = () => {
+        this.isOpen = false;
+        this.locatorOpen = false;
+        this.root.setAttribute('visible', 'false');
+        this.headerEl.setAttribute('visible', 'false');
+        this.locatorBoardEl.setAttribute('visible', 'false');
+        this.locatorCloseEl.setAttribute('visible', 'false');
+        this.locatorCloseEl.classList.remove('clickable');
+        this.slots.forEach((s: any) => {
+          s.el.setAttribute('visible', 'false');
+          s.el.classList.remove('clickable');
+        });
+        this.refreshRaycasters();
+      };
+
+      this.openMenu = () => {
+        if (!this.placeInFrontOfCamera(2.15, -0.08)) return;
+
+        const roomId = (document.documentElement.dataset.room as RoomId) || 'bridge';
+        const room = ROOMS[roomId] || ROOMS.bridge;
+        const pointedNpc = this.detectPointedNpc();
+
+        let headerTitle = room.title.toUpperCase();
+        let headerSub = 'Room Context Commands';
+        let headerAccent = room.accentHex;
+        const items: Array<{
+          label: string;
+          sublabel: string;
+          accent: string;
+          isClose?: boolean;
+          onSelect: () => void;
+        }> = [];
+
+        if (pointedNpc) {
+          const profile = CREW_PROFILES[pointedNpc.profileId];
+          const isShipCrew = crewSim.isShipCrew(pointedNpc.profileId);
+          const shipState = isShipCrew ? crewSim.getCrewState(pointedNpc.profileId) : undefined;
+          const comp = pointedNpc.el?.components?.['crew-sprite'];
+          const isFollowing = shipState ? shipState.mode === 'following' : Boolean(comp?.localFollow);
+
+          headerTitle = (profile?.name || 'Crew Member').toUpperCase();
+          headerSub = `${profile?.role || 'Officer'} · Target Commands`;
+          headerAccent = profile?.accent || '#38bdf8';
+
+          items.push({
+            label: 'OPEN DIALOGUE',
+            sublabel: 'Start full interactive branching conversation',
+            accent: headerAccent,
+            onSelect: () => {
+              window.dispatchEvent(
+                new CustomEvent('ship-open-npc-dialogue', { detail: { profileId: pointedNpc.profileId } })
+              );
+            },
+          });
+
+          if (isFollowing) {
+            items.push({
+              label: 'STAY HERE',
+              sublabel: 'Hold current position & save coordinates',
+              accent: '#f59e0b',
+              onSelect: () => {
+                window.dispatchEvent(
+                  new CustomEvent('ship-npc-command', {
+                    detail: { profileId: pointedNpc.profileId, action: 'wait' },
+                  })
+                );
+              },
+            });
+          } else {
+            items.push({
+              label: 'FOLLOW ME',
+              sublabel: isShipCrew
+                ? 'Escort Captain across rooms & save location'
+                : 'Walk / swim alongside you in this simulation',
+              accent: '#34d399',
+              onSelect: () => {
+                window.dispatchEvent(
+                  new CustomEvent('ship-npc-command', {
+                    detail: { profileId: pointedNpc.profileId, action: 'follow' },
+                  })
+                );
+              },
+            });
+          }
+
+          if (isShipCrew && shipState && shipState.mode !== 'schedule') {
+            items.push({
+              label: 'RETURN TO SCHEDULE',
+              sublabel: 'Resume autonomous ship patrol & daily chores',
+              accent: '#60a5fa',
+              onSelect: () => {
+                window.dispatchEvent(
+                  new CustomEvent('ship-npc-command', {
+                    detail: { profileId: pointedNpc.profileId, action: 'schedule' },
+                  })
+                );
+              },
+            });
+          }
+
+          items.push({
+            label: 'DUTY & TASK STATUS',
+            sublabel: 'Ask about current assignment and schedule',
+            accent: '#a855f7',
+            onSelect: () => {
+              window.dispatchEvent(
+                new CustomEvent('ship-npc-command', {
+                  detail: { profileId: pointedNpc.profileId, action: 'status' },
+                })
+              );
+            },
+          });
+        } else if (roomId === 'holodeck') {
+          const prog = getActiveHolodeckProgram();
+          const progDef = HOLODECK_PROGRAMS[prog];
+          const archEl = document.querySelector('#holodeckArchGroup') as any;
+          const archCtrl = archEl?.components?.['holodeck-arch-controller'];
+          const archVisible = archCtrl ? Boolean(archCtrl.isArchVisible?.()) : false;
+          const pointedArch = prog !== 'grid' && archVisible && this.detectPointedArch();
+
+          if (pointedArch) {
+            headerTitle = 'HOLODECK ARCH';
+            headerSub = 'Star Trek Arch Target Commands';
+            headerAccent = '#facc15';
+
+            items.push({
+              label: 'DISMISS ARCH',
+              sublabel: 'Dematerialize & hide the Holodeck Arch now',
+              accent: '#f43f5e',
+              onSelect: () => this.dismissHolodeckArch(),
+            });
+            items.push({
+              label: 'SUMMON ARCH CLOSER',
+              sublabel: 'Move Arch cleanly in front of you & reset 22s timer',
+              accent: '#facc15',
+              onSelect: () => this.summonHolodeckArch(),
+            });
+            items.push({
+              label: 'EXIT TO SHIP CORRIDOR',
+              sublabel: 'Step through bulkhead back aboard Aurora-9',
+              accent: '#60a5fa',
+              onSelect: () =>
+                window.dispatchEvent(
+                  new CustomEvent('ship-navigate', { detail: { target: 'corridor', from: 'holodeck' } })
+                ),
+            });
+            items.push({
+              label: 'END PROGRAM · HOLOGRID',
+              sublabel: 'Dismiss simulation & return to Hologrid standby',
+              accent: '#94a3b8',
+              onSelect: () => {
+                shipAudio.playMagicPortal();
+                window.dispatchEvent(new CustomEvent('holo-goto-grid'));
+              },
+            });
+          } else {
+            headerTitle = `HOLODECK · ${progDef.shortTitle.toUpperCase()}`;
+            headerSub = 'Computer Voice & Arch Commands';
+            headerAccent = progDef.accentHex;
+
+            if (prog !== 'grid') {
+              if (archVisible) {
+                items.push({
+                  label: 'ARCH · DISMISS NOW',
+                  sublabel: 'Dematerialize Holodeck Arch immediately',
+                  accent: '#f43f5e',
+                  onSelect: () => this.dismissHolodeckArch(),
+                });
+                items.push({
+                  label: 'ARCH · MOVE HERE',
+                  sublabel: 'Re-position Arch in front of you & reset 22s timer',
+                  accent: '#facc15',
+                  onSelect: () => this.summonHolodeckArch(),
+                });
+              } else {
+                items.push({
+                  label: 'ARCH · SUMMON HERE',
+                  sublabel: 'Materialize Holodeck Arch & Exit (auto-fades in 22s)',
+                  accent: '#facc15',
+                  onSelect: () => this.summonHolodeckArch(),
+                });
+              }
+            }
+
+            if (isTropicalProgram(prog)) {
+              if (prog !== 'beach') {
+                items.push({
+                  label: 'COVE · SUNNY COVE',
+                  sublabel: 'Bright midday turquoise bay & timber pier',
+                  accent: '#06b6d4',
+                  onSelect: () => {
+                    shipAudio.playMagicPortal();
+                    window.dispatchEvent(new CustomEvent('holo-goto-beach'));
+                  },
+                });
+              }
+              if (prog !== 'beach_sanctuary') {
+                items.push({
+                  label: 'COVE · SOLSTICE SANCTUARY',
+                  sublabel: 'Clothing-optional golden sunset bay & linen cabanas',
+                  accent: '#f59e0b',
+                  onSelect: () => {
+                    shipAudio.playMagicPortal();
+                    window.dispatchEvent(new CustomEvent('holo-goto-beach_sanctuary'));
+                  },
+                });
+              }
+              if (prog !== 'beach_bodyart') {
+                items.push({
+                  label: 'COVE · PAINTED SANDS',
+                  sublabel: 'Tropical UV body-art festival beach & glowing lagoon',
+                  accent: '#ec4899',
+                  onSelect: () => {
+                    shipAudio.playMagicPortal();
+                    window.dispatchEvent(new CustomEvent('holo-goto-beach_bodyart'));
+                  },
+                });
+              }
+            } else {
+              if (!isFantasyProgram(prog)) {
+                items.push({
+                  label: 'COMPUTER · FANTASY REALM',
+                  sublabel: 'Load Knights’ Castle, Magic Forest & Dragon’s Cave',
+                  accent: '#ef4444',
+                  onSelect: () => {
+                    shipAudio.playMagicPortal();
+                    window.dispatchEvent(new CustomEvent('holo-goto-castle'));
+                  },
+                });
+              }
+              items.push({
+                label: 'COMPUTER · TROPICAL REALM',
+                sublabel: '3 linked beaches: Sunny Cove, Sanctuary & Body-Art',
+                accent: '#06b6d4',
+                onSelect: () => {
+                  shipAudio.playMagicPortal();
+                  window.dispatchEvent(new CustomEvent('holo-goto-beach'));
+                },
+              });
+            }
+
+            if (prog !== 'grid' && items.length < MAX_SLOTS - 2) {
+              items.push({
+                label: 'COMPUTER · END PROGRAM',
+                sublabel: 'Dismiss simulation & return to Hologrid standby',
+                accent: '#94a3b8',
+                onSelect: () => {
+                  shipAudio.playMagicPortal();
+                  window.dispatchEvent(new CustomEvent('holo-goto-grid'));
+                },
+              });
+            }
+
+            if (items.length < MAX_SLOTS - 1) {
+              items.push({
+                label: 'CREW LOCATOR',
+                sublabel: 'Open 3D holographic ship-wide crew tracker',
+                accent: '#38bdf8',
+                onSelect: () => this.showCrewLocator(),
+              });
+            }
+          }
+        } else {
+          // Ship Compartment Context Commands
+          if (roomId === 'bridge') {
+            items.push({
+              label: 'ENGAGE HYPERJUMP',
+              sublabel: 'Trigger warp streak pulse outside viewport',
+              accent: '#38bdf8',
+              onSelect: () => window.dispatchEvent(new CustomEvent('ship-hyperjump')),
+            });
+            items.push({
+              label: "CAPTAIN'S CHAIR",
+              sublabel: 'Teleport directly to the center command chair',
+              accent: '#fde047',
+              onSelect: () =>
+                window.dispatchEvent(new CustomEvent('ship-teleport', { detail: { x: 0, z: 0.95, allowSnap: true } })),
+            });
+          } else if (roomId === 'hydroponics') {
+            items.push({
+              label: 'CYCLE BIO-DOME LIGHTS',
+              sublabel: 'Switch Morning Sun / Golden Sunset / Bioluminescence',
+              accent: '#34d399',
+              onSelect: () => window.dispatchEvent(new CustomEvent('ship-cycle-garden')),
+            });
+            items.push({
+              label: 'WADE INTO LAGOON',
+              sublabel: 'Teleport into the Bio-Dome water lagoon',
+              accent: '#22d3ee',
+              onSelect: () =>
+                window.dispatchEvent(new CustomEvent('ship-teleport', { detail: { x: 3.6, z: 4.4, allowSnap: false } })),
+            });
+            items.push({
+              label: 'SUMMIT OVERLOOK (+2.7M)',
+              sublabel: 'Teleport to the scenic hilltop bench',
+              accent: '#10b981',
+              onSelect: () =>
+                window.dispatchEvent(new CustomEvent('ship-teleport', { detail: { x: -6.4, z: 5.1, allowSnap: true } })),
+            });
+          } else if (roomId === 'lounge') {
+            items.push({
+              label: 'BREW GALLEY BEVERAGE',
+              sublabel: 'Synthesize a fresh drink at the counter',
+              accent: '#fbbf24',
+              onSelect: () => window.dispatchEvent(new CustomEvent('ship-brew-drink')),
+            });
+          } else if (roomId === 'engineering') {
+            items.push({
+              label: 'CYCLE REACTOR MODE',
+              sublabel: 'Switch Cruise / Overdrive / Stealth containment',
+              accent: '#f59e0b',
+              onSelect: () => window.dispatchEvent(new CustomEvent('ship-cycle-reactor')),
+            });
+          } else if (roomId === 'observatory') {
+            items.push({
+              label: 'CYCLE STELLAR ORRERY',
+              sublabel: 'Inspect next star sector projection',
+              accent: '#818cf8',
+              onSelect: () => {
+                const orr = document.querySelector('[star-orrery]') as any;
+                orr?.emit?.('click');
+              },
+            });
+          } else if (roomId === 'airlock') {
+            items.push({
+              label: 'TOGGLE BLAST SHUTTER',
+              sublabel: 'Open or seal the exterior docking view',
+              accent: '#fb923c',
+              onSelect: () => window.dispatchEvent(new CustomEvent('ship-toggle-shutter')),
+            });
+          }
+
+          // Universal 3D VR Ship Crew Locator Command
+          items.push({
+            label: 'CREW LOCATOR',
+            sublabel: 'Open 3D holographic ship-wide crew tracker',
+            accent: '#38bdf8',
+            onSelect: () => this.showCrewLocator(),
+          });
+
+          const followers = crewSim.getFollowers();
+          if (followers.length > 0 && items.length < MAX_SLOTS - 1) {
+            const firstName = CREW_PROFILES[followers[0].id]?.name.split(' ')[0] || 'Crew';
+            items.push({
+              label: `HOLD POSITION (${firstName.toUpperCase()})`,
+              sublabel: 'Tell escorting crew to stay in this compartment',
+              accent: '#f59e0b',
+              onSelect: () => {
+                followers.forEach((f) => {
+                  window.dispatchEvent(
+                    new CustomEvent('ship-npc-command', { detail: { profileId: f.id, action: 'wait' } })
+                  );
+                });
+              },
+            });
+          }
+        }
+
+        // Always include Close slot at bottom
+        items.push({
+          label: 'CLOSE MENU',
+          sublabel: '',
+          accent: '#64748b',
+          isClose: true,
+          onSelect: () => {},
+        });
+
+        this.activeItems = items.slice(0, MAX_SLOTS);
+        this.locatorOpen = false;
+        this.locatorBoardEl.setAttribute('visible', 'false');
+        this.locatorCloseEl.setAttribute('visible', 'false');
+        this.locatorCloseEl.classList.remove('clickable');
+        this.headerEl.setAttribute('visible', 'true');
+        this.root.setAttribute('visible', 'true');
+        this.isOpen = true;
+
+        const applyVisuals = () => {
+          const hMesh = this.headerEl.getObject3D('mesh');
+          if (hMesh) {
+            hMesh.renderOrder = 1800;
+            if (hMesh.material.map) hMesh.material.map.dispose();
+            hMesh.material.map = createContextMenuHeaderTexture(headerTitle, headerSub, headerAccent);
+            hMesh.material.needsUpdate = true;
+          }
+          this.slots.forEach((slot: any, idx: number) => {
+            const item = this.activeItems[idx];
+            if (item) {
+              slot.el.setAttribute('visible', 'true');
+              slot.el.classList.add('clickable');
+              slot.setTex(item.label, item.sublabel, item.accent, false, Boolean(item.isClose));
+            } else {
+              slot.el.setAttribute('visible', 'false');
+              slot.el.classList.remove('clickable');
+            }
+          });
+          this.refreshRaycasters();
+        };
+
+        if (this.headerEl.getObject3D('mesh')) applyVisuals();
+        else window.setTimeout(applyVisuals, 40);
+      };
+
+      this.onToggle = () => {
+        shipAudio.unlockIfEnabled();
+        if (this.isOpen) {
+          shipAudio.playChime(360, 260);
+          this.closeMenu();
+        } else {
+          shipAudio.playChime(460, 700);
+          this.openMenu();
+        }
+      };
+
+      this.onCloseExternal = () => {
+        if (this.isOpen) this.closeMenu();
+      };
+
+      // Live-update 3D Crew Locator board whenever a crew member moves rooms or starts a conversation
+      this.unsubCrew = crewSim.subscribe(() => {
+        if (this.locatorOpen) {
+          this.renderLocatorBoardTexture();
+        }
+      });
+
+      window.addEventListener('ship-toggle-context-menu', this.onToggle);
+      window.addEventListener('ship-navigate', this.onCloseExternal);
+      window.addEventListener('ship-holodeck-program', this.onCloseExternal);
+      window.addEventListener('ship-dialogue-opened', this.onCloseExternal);
+    },
+    remove: function () {
+      this.unsubCrew?.();
+      window.removeEventListener('ship-toggle-context-menu', this.onToggle);
+      window.removeEventListener('ship-navigate', this.onCloseExternal);
+      window.removeEventListener('ship-holodeck-program', this.onCloseExternal);
+      window.removeEventListener('ship-dialogue-opened', this.onCloseExternal);
     },
   });
 }

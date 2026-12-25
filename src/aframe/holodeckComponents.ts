@@ -1,13 +1,19 @@
 import {
   HOLODECK_PROGRAMS,
   getHolodeckHeight,
+  getRoomFloorHeight,
+  isFantasyProgram,
+  isTropicalProgram,
   type HolodeckProgramId,
 } from '../ship/rooms';
+import { CREW_PROFILES } from '../ship/dialogues';
 import { shipAudio } from './audio';
 import {
+  createDirectionalCrewTextures,
   createHolodeckButtonTexture,
   createHolodeckHeaderTexture,
   createPortalBannerTexture,
+  getBeachSandTexture,
   getCastleStoneTexture,
   getGrassTexture,
 } from './textures';
@@ -67,49 +73,74 @@ export function registerHolodeckAFrameComponents() {
       backPanel.position.set(0, 1.52, -0.14);
       group.add(backPanel);
 
-      // Header status banner
-      const headerTex = createHolodeckHeaderTexture(activeDef.title, activeDef.accentHex);
+      // Header status banner — shows Hologrid, Fantasy Realm (with region), or Tropical Realm (with cove)
+      const inFantasy = isFantasyProgram(activeId);
+      const inBeach = isTropicalProgram(activeId);
+      const headerLabel = inFantasy
+        ? `FANTASY REALM · ${activeDef.shortTitle.toUpperCase()}`
+        : inBeach
+          ? `TROPICAL REALM · ${activeDef.shortTitle.toUpperCase()}`
+          : activeDef.title;
+      const headerAccent = inFantasy ? '#f59e0b' : inBeach ? activeDef.accentHex : activeDef.accentHex;
+      const headerTex = createHolodeckHeaderTexture(headerLabel, headerAccent);
       const headerMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.12, 0.56),
+        new THREE.PlaneGeometry(2.12, 0.48),
         new THREE.MeshBasicMaterial({ map: headerTex })
       );
-      headerMesh.position.set(0, 2.48, -0.05);
+      headerMesh.position.set(0, 2.54, -0.05);
       group.add(headerMesh);
 
       this.el.setObject3D('mesh', group);
+      this.el.dataset.isHolodeckArch = 'true';
 
-      // Build 4 interactive 3D clickable program selector buttons directly on the console
-      const programs: Array<{
-        id: HolodeckProgramId;
+      // Simulation Programs (Fantasy Realm, Tropical Realm, End Program) + Star Trek Dismiss Arch button when inside a sim!
+      const buttons: Array<{
+        action: 'program' | 'dismiss';
+        id?: HolodeckProgramId;
+        isActive: boolean;
         title: string;
         subtitle: string;
         accent: string;
       }> = [
         {
+          action: 'program',
           id: 'castle',
-          title: "KNIGHTS' CASTLE",
-          subtitle: 'Stone fortress, royal court & soaring dragon',
-          accent: '#ef4444',
+          isActive: inFantasy,
+          title: 'FANTASY REALM',
+          subtitle: inFantasy
+            ? 'Active · Explore Castle, Forest & Dragon Cave via portals'
+            : 'Interconnected Castle, Magic Forest & Dragon Cave world',
+          accent: '#f59e0b',
         },
         {
-          id: 'forest',
-          title: 'MAGIC FOREST',
-          subtitle: 'Ancient Spirit Tree, fairies & glowing mushrooms',
-          accent: '#34d399',
+          action: 'program',
+          id: 'beach',
+          isActive: inBeach,
+          title: 'TROPICAL REALM',
+          subtitle: inBeach
+            ? 'Active · Sunny Cove, Solstice Sanctuary & Body-Art Cove'
+            : '3 linked tropical beaches: Sunny Cove, Sanctuary & Body-Art',
+          accent: '#06b6d4',
         },
         {
-          id: 'dragon_cave',
-          title: "DRAGON'S CAVE",
-          subtitle: 'Fire dragon Ignis, lava rivers & golden hoard',
-          accent: '#fb923c',
-        },
-        {
+          action: 'program',
           id: 'grid',
-          title: 'RESET · HOLOGRID',
-          subtitle: 'End simulation and restore holodeck grid',
+          isActive: activeId === 'grid',
+          title: 'END PROGRAM · HOLOGRID',
+          subtitle: 'Deactivate simulation and return to holodeck grid',
           accent: '#facc15',
         },
       ];
+
+      if (activeId !== 'grid') {
+        buttons.push({
+          action: 'dismiss',
+          isActive: false,
+          title: 'DISMISS ARCH',
+          subtitle: 'Dematerialize Holodeck Arch now (auto-fades in 22s)',
+          accent: '#f43f5e',
+        });
+      }
 
       this.pointerDown = { x: 0, y: 0 };
       this.onMouseDown = (e: MouseEvent) => {
@@ -118,22 +149,28 @@ export function registerHolodeckAFrameComponents() {
       };
       window.addEventListener('mousedown', this.onMouseDown);
 
-      programs.forEach((prog, idx) => {
-        const isCurrent = prog.id === activeId;
+      const isCompact = buttons.length >= 4;
+      const btnHeight = isCompact ? 0.4 : 0.49;
+      const startY = isCompact ? 2.02 : 1.86;
+      const stepY = isCompact ? 0.445 : 0.56;
+
+      buttons.forEach((entry, idx) => {
+        const isCurrent = entry.isActive;
         const btn = document.createElement('a-plane') as any;
         btn.setAttribute('width', '2.04');
-        btn.setAttribute('height', '0.43');
-        btn.setAttribute('position', `0 ${(1.92 - idx * 0.47).toFixed(2)} -0.02`);
+        btn.setAttribute('height', btnHeight.toFixed(2));
+        btn.setAttribute('position', `0 ${(startY - idx * stepY).toFixed(3)} -0.02`);
         btn.setAttribute('material', 'shader: flat; transparent: true; side: double');
         btn.classList.add('clickable');
+        btn.dataset.isHolodeckArch = 'true';
 
         const applyTex = (hovered: boolean) => {
           const mesh = btn.getObject3D('mesh');
           if (!mesh) return;
           mesh.material.map = createHolodeckButtonTexture(
-            prog.title,
-            prog.subtitle,
-            prog.accent,
+            entry.title,
+            entry.subtitle,
+            entry.accent,
             isCurrent,
             hovered
           );
@@ -145,18 +182,25 @@ export function registerHolodeckAFrameComponents() {
         btn.addEventListener('mouseleave', () => applyTex(false));
         btn.addEventListener('click', (evt: any) => {
           evt.stopPropagation();
+          if (isCurrent) return;
           const distDragged = Math.hypot(
             (evt.detail?.mouseEvent?.clientX ?? this.pointerDown.x) - this.pointerDown.x,
             (evt.detail?.mouseEvent?.clientY ?? this.pointerDown.y) - this.pointerDown.y
           );
           if (distDragged > 8) return;
           shipAudio.unlockIfEnabled();
-          shipAudio.playMagicPortal();
-          window.dispatchEvent(
-            new CustomEvent('ship-holodeck-program', {
-              detail: { target: prog.id, from: activeId },
-            })
-          );
+          if (entry.action === 'dismiss') {
+            window.dispatchEvent(new CustomEvent('ship-dismiss-holodeck-arch'));
+            return;
+          }
+          if (entry.id) {
+            shipAudio.playMagicPortal();
+            window.dispatchEvent(
+              new CustomEvent('ship-holodeck-program', {
+                detail: { target: entry.id, from: activeId },
+              })
+            );
+          }
         });
 
         this.el.appendChild(btn);
@@ -173,6 +217,173 @@ export function registerHolodeckAFrameComponents() {
     },
     remove: function () {
       window.removeEventListener('mousedown', this.onMouseDown);
+    },
+  });
+
+  // 1B. Star Trek Holodeck Arch Auto-Fade & Manual Summon/Dismiss Controller
+  AFRAME.registerComponent('holodeck-arch-controller', {
+    schema: {
+      autoHideSec: { type: 'number', default: 22 },
+    },
+    init: function () {
+      this.archVisible = true;
+      this.hideTimer = this.data.autoHideSec;
+      this.animMode = 'idle' as 'idle' | 'appearing' | 'disappearing';
+      this.animT = 0;
+      this.savedClickables = new Set<HTMLElement>();
+      this._camPos = new THREE.Vector3();
+      this._camDir = new THREE.Vector3();
+      this._camQuat = new THREE.Quaternion();
+      this.el.dataset.isHolodeckArch = 'true';
+
+      // Tag descendants once mounted so pointing anywhere on the Arch (terminal or exit door) is detected
+      window.setTimeout(() => {
+        this.el.querySelectorAll('*').forEach((child: any) => {
+          if (child?.dataset) child.dataset.isHolodeckArch = 'true';
+        });
+      }, 60);
+
+      this.refreshRaycasters = () => {
+        window.requestAnimationFrame(() => {
+          const sceneEl = this.el.sceneEl;
+          if (!sceneEl) return;
+          sceneEl.querySelectorAll('[raycaster]').forEach((rcEl: any) => {
+            rcEl.components?.raycaster?.refreshObjects?.();
+          });
+        });
+      };
+
+      this.isArchVisible = () => this.archVisible && this.animMode !== 'disappearing';
+
+      this.resetTimer = () => {
+        if (this.archVisible && this.animMode !== 'disappearing') {
+          this.hideTimer = this.data.autoHideSec;
+        }
+      };
+
+      this.dismissArch = (isAuto = false) => {
+        if (!this.archVisible || this.animMode === 'disappearing') return;
+        this.animMode = 'disappearing';
+        this.animT = 0;
+        shipAudio.playArchShimmer(false);
+        if (isAuto) {
+          window.dispatchEvent(
+            new CustomEvent('ship-notice', {
+              detail: {
+                message: 'Computer: Holodeck Arch dematerialized. Press Command anytime to summon it again.',
+              },
+            })
+          );
+        } else {
+          window.dispatchEvent(
+            new CustomEvent('ship-notice', {
+              detail: { message: 'Computer: Holodeck Arch dismissed.' },
+            })
+          );
+        }
+      };
+
+      this.summonArch = (moveInFront = true) => {
+        const cam = this.el.sceneEl?.camera;
+        if (moveInFront && cam) {
+          cam.getWorldPosition(this._camPos);
+          cam.getWorldQuaternion(this._camQuat);
+          this._camDir.set(0, 0, -1).applyQuaternion(this._camQuat);
+          this._camDir.y = 0;
+          if (this._camDir.lengthSq() < 0.001) this._camDir.set(0, 0, -1);
+          this._camDir.normalize();
+
+          const targetX = this._camPos.x + this._camDir.x * 3.55;
+          const targetZ = this._camPos.z + this._camDir.z * 3.55;
+          const targetY = Math.max(0.02, getRoomFloorHeight('holodeck', targetX, targetZ));
+          const faceYawDeg = (Math.atan2(this._camPos.x - targetX, this._camPos.z - targetZ) * 180) / Math.PI;
+
+          this.el.setAttribute('position', `${targetX.toFixed(2)} ${targetY.toFixed(2)} ${targetZ.toFixed(2)}`);
+          this.el.setAttribute('rotation', `0 ${faceYawDeg.toFixed(1)} 0`);
+        }
+
+        // Restore all interactive buttons & corridor door hitbox
+        this.savedClickables.forEach((child: HTMLElement) => {
+          if (child.isConnected) child.classList.add('clickable');
+        });
+        this.el.querySelectorAll('[bulkhead-portal], [holodeck-terminal] a-plane').forEach((child: any) => {
+          child.classList.add('clickable');
+          if (child.dataset) child.dataset.isHolodeckArch = 'true';
+        });
+
+        this.el.setAttribute('visible', 'true');
+        this.el.object3D.scale.set(0.94, 0.03, 0.94);
+        this.archVisible = true;
+        this.hideTimer = this.data.autoHideSec;
+        this.animMode = 'appearing';
+        this.animT = 0;
+        shipAudio.playArchShimmer(true);
+        this.refreshRaycasters();
+        window.dispatchEvent(
+          new CustomEvent('ship-notice', {
+            detail: { message: 'Computer: Holodeck Arch materialized (auto-dismisses after 22s).' },
+          })
+        );
+      };
+
+      this.onDismissEvt = () => this.dismissArch(false);
+      this.onSummonEvt = (e: Event) => {
+        const move = (e as CustomEvent).detail?.moveInFront !== false;
+        this.summonArch(move);
+      };
+      this.onInteract = () => this.resetTimer();
+
+      window.addEventListener('ship-dismiss-holodeck-arch', this.onDismissEvt);
+      window.addEventListener('ship-summon-holodeck-arch', this.onSummonEvt);
+      this.el.addEventListener('mouseenter', this.onInteract);
+      this.el.addEventListener('click', this.onInteract);
+    },
+    tick: function (_time: number, deltaMs: number) {
+      const dt = Math.min((deltaMs || 16) / 1000, 0.1);
+
+      if (this.animMode === 'appearing') {
+        this.animT = Math.min(1, this.animT + dt / 0.36);
+        const ease = 1 - Math.pow(1 - this.animT, 3);
+        this.el.object3D.scale.set(0.94 + 0.06 * ease, Math.max(0.03, ease), 0.94 + 0.06 * ease);
+        if (this.animT >= 1) {
+          this.el.object3D.scale.set(1, 1, 1);
+          this.animMode = 'idle';
+        }
+        return;
+      }
+
+      if (this.animMode === 'disappearing') {
+        this.animT = Math.min(1, this.animT + dt / 0.34);
+        const ease = 1 - this.animT * this.animT;
+        this.el.object3D.scale.set(0.94 + 0.06 * ease, Math.max(0.02, ease), 0.94 + 0.06 * ease);
+        if (this.animT >= 1) {
+          this.animMode = 'idle';
+          this.archVisible = false;
+          this.el.setAttribute('visible', 'false');
+          this.el.object3D.scale.set(1, 1, 1);
+          // Disable raycast hitboxes while dematerialized so the Arch never blocks clicks/teleports
+          this.el.querySelectorAll('.clickable').forEach((child: HTMLElement) => {
+            this.savedClickables.add(child);
+            child.classList.remove('clickable');
+          });
+          this.refreshRaycasters();
+        }
+        return;
+      }
+
+      // Star Trek automatic Arch fade-out countdown
+      if (this.archVisible && this.data.autoHideSec > 0) {
+        this.hideTimer -= dt;
+        if (this.hideTimer <= 0) {
+          this.dismissArch(true);
+        }
+      }
+    },
+    remove: function () {
+      window.removeEventListener('ship-dismiss-holodeck-arch', this.onDismissEvt);
+      window.removeEventListener('ship-summon-holodeck-arch', this.onSummonEvt);
+      this.el.removeEventListener('mouseenter', this.onInteract);
+      this.el.removeEventListener('click', this.onInteract);
     },
   });
 
@@ -378,6 +589,36 @@ export function registerHolodeckAFrameComponents() {
           } else {
             col.setRGB(0.22, 0.52, 0.4); // deep forest floor
           }
+        } else if (prog === 'beach') {
+          if (vy < -0.55) {
+            col.setRGB(0.24, 0.74, 0.78); // turquoise sandy seabed
+          } else if (vy < 0.14) {
+            col.setRGB(0.82, 0.72, 0.52); // wet shoreline sand
+          } else if (vy > 2.25) {
+            col.setRGB(0.42, 0.68, 0.36); // lush headland tropical greenery
+          } else {
+            col.setRGB(0.99, 0.91, 0.72); // bright warm golden beach sand
+          }
+        } else if (prog === 'beach_sanctuary') {
+          if (vy < -0.5) {
+            col.setRGB(0.22, 0.64, 0.68); // calm coral-turquoise seabed
+          } else if (vy < 0.14) {
+            col.setRGB(0.84, 0.67, 0.48); // warm sunset wet sand
+          } else if (vy > 2.3) {
+            col.setRGB(0.36, 0.62, 0.34); // sheltering coastal tropical foliage
+          } else {
+            col.setRGB(0.99, 0.85, 0.66); // golden-hour warm champagne sand
+          }
+        } else if (prog === 'beach_bodyart') {
+          if (vy < -0.52) {
+            col.setRGB(0.14, 0.68, 0.82); // glowing bioluminescent lagoon bed
+          } else if (vy < 0.14) {
+            col.setRGB(0.68, 0.58, 0.62); // twilight wet festival sand
+          } else if (vy > 2.2) {
+            col.setRGB(0.26, 0.52, 0.44); // twilight tropical headland palms
+          } else {
+            col.setRGB(0.92, 0.82, 0.76); // moonlit rose-warm festival sand
+          }
         } else {
           // dragon_cave volcanic basalt & glowing gold hoard
           const onCauseway = Math.abs(vx) < 5.5 && vz >= -6 && vz <= 22;
@@ -401,11 +642,17 @@ export function registerHolodeckAFrameComponents() {
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       geo.computeVertexNormals();
 
+      const isBeachType = isTropicalProgram(prog);
       const mat = new THREE.MeshStandardMaterial({
-        map: prog === 'dragon_cave' ? getCastleStoneTexture(16, 16) : getGrassTexture(18, 18),
+        map:
+          prog === 'dragon_cave'
+            ? getCastleStoneTexture(16, 16)
+            : isBeachType
+              ? getBeachSandTexture(20, 20)
+              : getGrassTexture(18, 18),
         vertexColors: true,
-        roughness: prog === 'dragon_cave' ? 0.82 : 0.88,
-        metalness: prog === 'dragon_cave' ? 0.18 : 0.04,
+        roughness: prog === 'dragon_cave' ? 0.82 : isBeachType ? 0.92 : 0.88,
+        metalness: prog === 'dragon_cave' ? 0.18 : 0.03,
       });
 
       const mesh = new THREE.Mesh(geo, mat);
@@ -1353,6 +1600,743 @@ export function registerHolodeckAFrameComponents() {
         this.embers.setMatrixAt(i, this.dummy.matrix);
       }
       this.embers.instanceMatrix.needsUpdate = true;
+    },
+  });
+
+  // 10. Tropical Beach Environment (Sunny Cove / Solstice Cove Sunset Sanctuary / Painted Sands Body-Art Festival Cove)
+  AFRAME.registerComponent('tropical-beach-env', {
+    schema: {
+      variant: { type: 'string', default: 'sunny' }, // 'sunny' | 'sanctuary' | 'bodyart'
+    },
+    init: function () {
+      const variant = (this.data.variant || 'sunny') as 'sunny' | 'sanctuary' | 'bodyart';
+      const progId: HolodeckProgramId =
+        variant === 'sanctuary' ? 'beach_sanctuary' : variant === 'bodyart' ? 'beach_bodyart' : 'beach';
+
+      const group = new THREE.Group();
+      this.palmCrowns = [] as any[];
+      this.floaters = [] as Array<{ mesh: any; baseY: number; phase: number; amp: number }>;
+
+      // 1. Animated GLSL Sparkling Tropical Ocean Surface tailored to each Cove's lighting & palette
+      const oceanColors =
+        variant === 'sanctuary'
+          ? {
+              shallow: new THREE.Vector3(0.18, 0.78, 0.76),
+              mid: new THREE.Vector3(0.08, 0.48, 0.64),
+              deep: new THREE.Vector3(0.06, 0.24, 0.44),
+              sparkle: new THREE.Vector3(1.0, 0.84, 0.62),
+              mode: 1.0,
+            }
+          : variant === 'bodyart'
+            ? {
+                shallow: new THREE.Vector3(0.06, 0.92, 0.96),
+                mid: new THREE.Vector3(0.08, 0.34, 0.68),
+                deep: new THREE.Vector3(0.14, 0.09, 0.36),
+                sparkle: new THREE.Vector3(0.98, 0.46, 0.92),
+                mode: 2.0,
+              }
+            : {
+                shallow: new THREE.Vector3(0.14, 0.84, 0.84),
+                mid: new THREE.Vector3(0.03, 0.58, 0.74),
+                deep: new THREE.Vector3(0.02, 0.34, 0.58),
+                sparkle: new THREE.Vector3(0.92, 0.99, 1.0),
+                mode: 0.0,
+              };
+
+      this.oceanUniforms = {
+        uTime: { value: 0 },
+        uShallow: { value: oceanColors.shallow },
+        uMid: { value: oceanColors.mid },
+        uDeep: { value: oceanColors.deep },
+        uSparkle: { value: oceanColors.sparkle },
+        uMode: { value: oceanColors.mode },
+      };
+
+      const oceanMat = new THREE.ShaderMaterial({
+        uniforms: this.oceanUniforms,
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vWorldPos;
+          uniform float uTime;
+          void main() {
+            vUv = uv;
+            vec3 pos = position;
+            float wave = sin(pos.x * 0.28 + uTime * 1.6) * 0.045 + cos(pos.y * 0.34 - uTime * 1.9) * 0.045;
+            pos.z += wave;
+            vec4 wp = modelMatrix * vec4(pos, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uShallow;
+          uniform vec3 uMid;
+          uniform vec3 uDeep;
+          uniform vec3 uSparkle;
+          uniform float uMode;
+          varying vec2 vUv;
+          varying vec3 vWorldPos;
+          void main() {
+            vec2 p = vWorldPos.xz;
+            float shoreZ = uMode < 0.5
+              ? (3.2 + sin(p.x * 0.08) * 2.2 - (p.x * p.x) * 0.0032)
+              : (uMode < 1.5
+                ? (2.4 + cos(p.x * 0.075) * 2.6 - (p.x * p.x) * 0.0038)
+                : (2.8 - sin(p.x * 0.09) * 2.1 - (p.x * p.x) * 0.0034));
+            float distFromShore = max(0.0, shoreZ - p.y);
+
+            float w1 = sin(p.y * 0.85 + uTime * 2.2 + sin(p.x * 0.35) * 1.4) * 0.5 + 0.5;
+            float w2 = cos(p.x * 0.65 - p.y * 0.55 - uTime * 1.6) * 0.5 + 0.5;
+            float caustic = smoothstep(0.66, 0.98, w1 * 0.55 + w2 * 0.45);
+
+            vec3 col = mix(uShallow, uMid, smoothstep(0.0, 14.0, distFromShore));
+            col = mix(col, uDeep, smoothstep(14.0, 42.0, distFromShore));
+
+            // Sunset shimmering path on Solstice Cove OR bioluminescent glow on Painted Sands Cove
+            if (uMode > 0.5 && uMode < 1.5) {
+              float sunPath = exp(-(p.x * p.x) / 95.0) * smoothstep(2.0, 26.0, distFromShore);
+              col = mix(col, vec3(1.0, 0.72, 0.38), sunPath * (0.28 + caustic * 0.36));
+            } else if (uMode > 1.5) {
+              float bioGlow = smoothstep(0.62, 0.96, sin(p.x * 0.9 + uTime * 2.6) * cos(p.y * 0.8 - uTime * 2.1) * 0.5 + 0.5);
+              col = mix(col, vec3(0.22, 0.98, 1.0), bioGlow * 0.32);
+            }
+
+            col = mix(col, uSparkle, caustic * 0.3);
+            float surfBand = smoothstep(2.6, 0.0, distFromShore) * (0.55 + 0.45 * sin(distFromShore * 3.8 - uTime * 3.0));
+            vec3 foamCol = uMode > 1.5 ? vec3(0.45, 0.96, 1.0) : vec3(0.96, 0.99, 1.0);
+            col = mix(col, foamCol, surfBand * 0.74);
+
+            float alpha = mix(0.68, 0.88, smoothstep(0.0, 10.0, distFromShore));
+            gl_FragColor = vec4(col, alpha);
+          }
+        `,
+        transparent: true,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+
+      const oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(165, 110, 48, 36), oceanMat);
+      oceanMesh.rotation.x = -Math.PI / 2;
+      oceanMesh.position.set(0, 0.0, -34);
+      group.add(oceanMesh);
+
+      // 2. Walkable Coastal Pier / Driftwood Sun-Deck / Illuminated Festival Boardwalk
+      const pierWood = new THREE.MeshStandardMaterial({
+        color: variant === 'sanctuary' ? 0xa38262 : variant === 'bodyart' ? 0x4b384c : 0x8b6342,
+        roughness: 0.78,
+      });
+      const postWood = new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.84 });
+
+      if (variant === 'sunny') {
+        const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.14, 18.6), pierWood);
+        pierDeck.position.set(-12.5, 0.41, -3.0);
+        group.add(pierDeck);
+        for (let pz = -11.5; pz <= 5.5; pz += 3.4) {
+          [-14.2, -10.8].forEach((px) => {
+            const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.8, 8), postWood);
+            piling.position.set(px, -0.35, pz);
+            group.add(piling);
+          });
+        }
+      } else if (variant === 'sanctuary') {
+        // Warm Driftwood Sunset Sun-Deck on East side of Solstice Cove (x in [8.2..13.8], z in [-9.2..5.8])
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.14, 15.0), pierWood);
+        deck.position.set(11.0, 0.39, -1.7);
+        group.add(deck);
+        const lanternMat = new THREE.MeshStandardMaterial({
+          color: 0xfde68a,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 1.8,
+        });
+        for (let pz = -8.4; pz <= 4.8; pz += 4.4) {
+          [8.45, 13.55].forEach((px) => {
+            const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 2.6, 8), postWood);
+            piling.position.set(px, -0.35, pz);
+            group.add(piling);
+            const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.42, 8), lanternMat);
+            bollard.position.set(px, 0.66, pz);
+            group.add(bollard);
+          });
+        }
+      } else {
+        // Illuminated UV Neon Festival Boardwalk on West side of Painted Sands Cove (x in [-13.6..-8.4], z in [-8.8..5.6])
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.14, 14.4), pierWood);
+        deck.position.set(-11.0, 0.41, -1.6);
+        group.add(deck);
+        const neonCyan = new THREE.MeshStandardMaterial({
+          color: 0x22d3ee,
+          emissive: 0x06b6d4,
+          emissiveIntensity: 2.2,
+        });
+        const neonPink = new THREE.MeshStandardMaterial({
+          color: 0xf472b6,
+          emissive: 0xec4899,
+          emissiveIntensity: 2.2,
+        });
+        [-13.45, -8.55].forEach((rx, rIdx) => {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 14.2), rIdx === 0 ? neonPink : neonCyan);
+          rail.position.set(rx, 0.51, -1.6);
+          group.add(rail);
+        });
+        for (let pz = -8.0; pz <= 4.8; pz += 4.2) {
+          [-13.4, -8.6].forEach((px, pIdx) => {
+            const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 2.8, 8), postWood);
+            piling.position.set(px, -0.35, pz);
+            group.add(piling);
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.45, 8), postWood);
+            post.position.set(px, 1.15, pz);
+            group.add(post);
+            const orb = new THREE.Mesh(
+              new THREE.SphereGeometry(0.16, 10, 10),
+              pIdx === 0 ? neonPink : neonCyan
+            );
+            orb.position.set(px, 1.92, pz);
+            group.add(orb);
+          });
+        }
+      }
+
+      // 3. 16 Lush Curved Tropical Palm Trees with Swaying Fronds & Coconuts
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7a5638, roughness: 0.88, flatShading: true });
+      const frondMat = new THREE.MeshStandardMaterial({
+        color: variant === 'bodyart' ? 0x0f766e : 0x16a34a,
+        roughness: 0.65,
+        side: THREE.DoubleSide,
+        flatShading: true,
+      });
+      const frondBright = new THREE.MeshStandardMaterial({
+        color: variant === 'bodyart' ? 0x14b8a6 : 0x22c55e,
+        roughness: 0.6,
+        side: THREE.DoubleSide,
+        flatShading: true,
+      });
+      const cocoMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.8 });
+
+      const palms: Array<{ x: number; z: number; h: number; leanX: number; leanZ: number }> = [
+        { x: -24, z: 10, h: 7.4, leanX: 0.3, leanZ: -0.25 },
+        { x: -19, z: 16, h: 6.8, leanX: 0.2, leanZ: -0.3 },
+        { x: -15, z: 22, h: 7.9, leanX: 0.25, leanZ: -0.2 },
+        { x: -8, z: 24, h: 7.2, leanX: -0.15, leanZ: -0.3 },
+        { x: -2, z: 26, h: 8.1, leanX: 0.1, leanZ: -0.25 },
+        { x: 6, z: 25, h: 7.5, leanX: -0.2, leanZ: -0.28 },
+        { x: 12, z: 23, h: 6.9, leanX: -0.25, leanZ: -0.2 },
+        { x: 24, z: 14, h: 7.6, leanX: -0.32, leanZ: -0.24 },
+        { x: 28, z: 8, h: 6.7, leanX: -0.35, leanZ: -0.22 },
+        { x: 21, z: 26, h: 8.2, leanX: -0.18, leanZ: -0.22 },
+        { x: -29, z: 4, h: 6.4, leanX: 0.35, leanZ: -0.18 },
+        { x: -32, z: 14, h: 7.8, leanX: 0.22, leanZ: -0.25 },
+        { x: 31, z: 18, h: 7.4, leanX: -0.25, leanZ: -0.2 },
+        { x: 14, z: 10, h: 6.2, leanX: -0.22, leanZ: -0.32 },
+        { x: -6, z: 18, h: 6.5, leanX: 0.18, leanZ: -0.28 },
+        { x: 3, z: 19, h: 6.1, leanX: -0.14, leanZ: -0.32 },
+      ];
+
+      palms.forEach((p, idx) => {
+        const py = getHolodeckHeight(progId, p.x, p.z);
+        const tree = new THREE.Group();
+        tree.position.set(p.x, py - 0.15, p.z);
+
+        const segs = 6;
+        let cx = 0;
+        let cy = 0;
+        let cz = 0;
+        for (let s = 0; s < segs; s++) {
+          const segH = p.h / segs;
+          const rTop = 0.28 - s * 0.025;
+          const rBot = 0.34 - s * 0.025;
+          const seg = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, segH + 0.12, 7), trunkMat);
+          const bend = (s + 0.5) / segs;
+          cx += p.leanX * bend * 0.48;
+          cz += p.leanZ * bend * 0.48;
+          seg.position.set(cx, cy + segH * 0.5, cz);
+          seg.rotation.z = -p.leanX * bend * 0.45;
+          seg.rotation.x = p.leanZ * bend * 0.45;
+          tree.add(seg);
+          cy += segH * 0.96;
+        }
+
+        for (let c = 0; c < 3; c++) {
+          const ca = (c / 3) * Math.PI * 2;
+          const coco = new THREE.Mesh(new THREE.SphereGeometry(0.18, 7, 7), cocoMat);
+          coco.position.set(cx + Math.cos(ca) * 0.28, cy - 0.15, cz + Math.sin(ca) * 0.28);
+          tree.add(coco);
+        }
+
+        const crown = new THREE.Group();
+        crown.position.set(cx, cy, cz);
+        const frondCount = 7;
+        for (let f = 0; f < frondCount; f++) {
+          const fa = (f / frondCount) * Math.PI * 2 + idx * 0.4;
+          const leafPivot = new THREE.Group();
+          leafPivot.rotation.y = fa;
+
+          const leaf = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.95, 3.6, 1, 3),
+            f % 2 === 0 ? frondMat : frondBright
+          );
+          const lPos = leaf.geometry.attributes.position;
+          for (let k = 0; k < lPos.count; k++) {
+            const ly = lPos.getY(k) + 1.8;
+            const droop = -0.14 * ly * ly;
+            const taper = 1 - Math.abs(ly - 1.5) / 2.2;
+            lPos.setX(k, lPos.getX(k) * Math.max(0.14, taper));
+            lPos.setY(k, ly);
+            lPos.setZ(k, droop);
+          }
+          leaf.geometry.computeVertexNormals();
+          leaf.rotation.x = Math.PI * 0.34;
+          leaf.position.set(0, 0.1, 0.2);
+          leafPivot.add(leaf);
+          crown.add(leafPivot);
+        }
+        tree.add(crown);
+        this.palmCrowns.push(crown);
+        group.add(tree);
+      });
+
+      // 4. Variant-Specific Beach Lounge Cabanas, Privacy Screens, & UV Body-Art Festival Tiki Studios!
+      const sunbedFrame = new THREE.MeshStandardMaterial({ color: 0x9a6c43, roughness: 0.72 });
+
+      if (variant === 'sunny') {
+        const sunbedMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 });
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.5, roughness: 0.35 });
+        const umbrellaColors = [0xf43f5e, 0x06b6d4, 0xf59e0b, 0x8b5cf6];
+        const cabanas = [
+          { x: -6.5, z: 11.2, rotY: 0.15, col: umbrellaColors[0] },
+          { x: 4.8, z: 11.4, rotY: -0.12, col: umbrellaColors[1] },
+          { x: 10.6, z: 12.2, rotY: -0.25, col: umbrellaColors[2] },
+          { x: -2.0, z: 13.6, rotY: 0.05, col: umbrellaColors[3] },
+        ];
+        cabanas.forEach((cb) => {
+          const y = getHolodeckHeight('beach', cb.x, cb.z);
+          const spot = new THREE.Group();
+          spot.position.set(cb.x, y, cb.z);
+          spot.rotation.y = cb.rotY;
+
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.75, 8), poleMat);
+          pole.position.set(0, 1.35, 0.3);
+          spot.add(pole);
+
+          const canopy = new THREE.Mesh(
+            new THREE.ConeGeometry(1.95, 0.62, 10, 1, true),
+            new THREE.MeshStandardMaterial({ color: cb.col, roughness: 0.65, side: THREE.DoubleSide })
+          );
+          canopy.position.set(0, 2.65, 0.3);
+          spot.add(canopy);
+
+          [-0.95, 0.95].forEach((lx) => {
+            const bed = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.12, 1.95), sunbedFrame);
+            bed.position.set(lx, 0.34, 0);
+            spot.add(bed);
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 1.82), sunbedMat);
+            pad.position.set(lx, 0.43, 0);
+            spot.add(pad);
+            const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.24, 0.36), sunbedMat);
+            pillow.position.set(lx, 0.54, 0.72);
+            pillow.rotation.x = -0.45;
+            spot.add(pillow);
+          });
+          group.add(spot);
+        });
+      } else if (variant === 'sanctuary') {
+        // Draped Bohemian Ivory-Linen Bamboo Cabanas + Sheltering Privacy Screens on Solstice Cove!
+        const bambooMat = new THREE.MeshStandardMaterial({ color: 0xb68d52, roughness: 0.76 });
+        const linenMat = new THREE.MeshStandardMaterial({
+          color: 0xfff7ed,
+          roughness: 0.85,
+          transparent: true,
+          opacity: 0.88,
+          side: THREE.DoubleSide,
+        });
+        const sandPadMat = new THREE.MeshStandardMaterial({ color: 0xfde6c4, roughness: 0.72 });
+        const lanternGlow = new THREE.MeshStandardMaterial({
+          color: 0xfef08a,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 1.9,
+        });
+
+        const cabanas = [
+          { x: -7.2, z: 11.4, rotY: 0.18 },
+          { x: -1.4, z: 12.6, rotY: 0.04 },
+          { x: 4.8, z: 11.6, rotY: -0.14 },
+        ];
+        cabanas.forEach((cb) => {
+          const y = getHolodeckHeight('beach_sanctuary', cb.x, cb.z);
+          const spot = new THREE.Group();
+          spot.position.set(cb.x, y, cb.z);
+          spot.rotation.y = cb.rotY;
+
+          // 4 Bamboo pavilion posts + airy draped ivory roof + warm hanging lantern
+          [
+            [-1.55, -1.1],
+            [1.55, -1.1],
+            [-1.55, 1.1],
+            [1.55, 1.1],
+          ].forEach(([px, pz]) => {
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.55, 8), bambooMat);
+            post.position.set(px, 1.25, pz);
+            spot.add(post);
+          });
+          const roof = new THREE.Mesh(new THREE.BoxGeometry(3.35, 0.08, 2.45), linenMat);
+          roof.position.set(0, 2.52, 0);
+          spot.add(roof);
+          // Flowing rear sheer privacy curtain
+          const rearCurtain = new THREE.Mesh(new THREE.PlaneGeometry(3.05, 2.2), linenMat);
+          rearCurtain.position.set(0, 1.38, 1.08);
+          spot.add(rearCurtain);
+          const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), lanternGlow);
+          lantern.position.set(0, 2.28, 0);
+          spot.add(lantern);
+
+          [-0.92, 0.92].forEach((lx) => {
+            const bed = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.14, 2.02), sunbedFrame);
+            bed.position.set(lx, 0.34, 0);
+            spot.add(bed);
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.09, 1.9), sandPadMat);
+            pad.position.set(lx, 0.44, 0);
+            spot.add(pad);
+            const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 0.36), sandPadMat);
+            pillow.position.set(lx, 0.55, 0.74);
+            pillow.rotation.x = -0.42;
+            spot.add(pillow);
+          });
+          group.add(spot);
+        });
+
+        // Curved Bamboo Privacy Screens wrapping the southern dune ridge
+        for (let i = -3; i <= 3; i++) {
+          const sx = i * 4.4;
+          const sz = 21.5 + Math.abs(i) * 0.7;
+          const sy = getHolodeckHeight('beach_sanctuary', sx, sz);
+          const screen = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.1, 0.16), bambooMat);
+          screen.position.set(sx, sy + 1.0, sz);
+          screen.rotation.y = -i * 0.14;
+          group.add(screen);
+        }
+      } else {
+        // Painted Sands Cove: UV Neon Body-Art Festival Tiki Paint Studios + Glowing Beach Loungers!
+        const bambooMat = new THREE.MeshStandardMaterial({ color: 0x85583a, roughness: 0.78 });
+        const thatchMat = new THREE.MeshStandardMaterial({ color: 0xb48c4f, roughness: 0.92, flatShading: true });
+        const neonPalette = [0xec4899, 0x22d3ee, 0xa855f7, 0xfacc15, 0x34d399];
+
+        // 2 Bamboo Body-Art Paint-Bar Tiki Studios along the dunes
+        [
+          { x: -12.5, z: 15.8, rotY: 0.32, accent: 0xec4899 },
+          { x: 11.4, z: 14.6, rotY: -0.35, accent: 0x22d3ee },
+        ].forEach((booth) => {
+          const by = getHolodeckHeight('beach_bodyart', booth.x, booth.z);
+          const bGroup = new THREE.Group();
+          bGroup.position.set(booth.x, by, booth.z);
+          bGroup.rotation.y = booth.rotY;
+
+          // Counter bar + glowing neon body-paint jars
+          const counter = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.08, 1.15), bambooMat);
+          counter.position.set(0, 0.54, 0);
+          bGroup.add(counter);
+
+          neonPalette.forEach((nc, j) => {
+            const jar = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.11, 0.12, 0.28, 10),
+              new THREE.MeshStandardMaterial({ color: nc, emissive: nc, emissiveIntensity: 2.2 })
+            );
+            jar.position.set(-1.3 + j * 0.65, 1.22, -0.2);
+            bGroup.add(jar);
+          });
+
+          [-1.75, 1.75].forEach((px) => {
+            [-0.45, 0.45].forEach((pz) => {
+              const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 3.0, 8), bambooMat);
+              post.position.set(px, 1.5, pz);
+              bGroup.add(post);
+            });
+          });
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(2.75, 1.15, 8), thatchMat);
+          roof.position.set(0, 3.45, 0);
+          bGroup.add(roof);
+
+          const neonRim = new THREE.Mesh(
+            new THREE.TorusGeometry(2.05, 0.055, 8, 28),
+            new THREE.MeshStandardMaterial({
+              color: booth.accent,
+              emissive: booth.accent,
+              emissiveIntensity: 2.6,
+            })
+          );
+          neonRim.rotation.x = Math.PI / 2;
+          neonRim.position.set(0, 2.9, 0);
+          bGroup.add(neonRim);
+
+          group.add(bGroup);
+        });
+
+        // 3 Vibrant Glowing UV Festival Lounge Cushion Circles on the Sand
+        const loungeSpots = [
+          { x: -5.6, z: 10.8, col: 0xec4899 },
+          { x: 1.6, z: 12.2, col: 0xa855f7 },
+          { x: 7.4, z: 10.6, col: 0x22d3ee },
+        ];
+        loungeSpots.forEach((ls) => {
+          const ly = getHolodeckHeight('beach_bodyart', ls.x, ls.z);
+          const matGlow = new THREE.MeshStandardMaterial({
+            color: ls.col,
+            emissive: ls.col,
+            emissiveIntensity: 1.1,
+            roughness: 0.4,
+          });
+          const rug = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.82, 0.08, 20), matGlow);
+          rug.position.set(ls.x, ly + 0.04, ls.z);
+          group.add(rug);
+
+          [-0.95, 0.95].forEach((cx) => {
+            const puff = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.56, 0.62, 0.34, 16),
+              new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.65 })
+            );
+            puff.position.set(ls.x + cx, ly + 0.21, ls.z);
+            group.add(puff);
+          });
+
+          // Glowing centerpiece UV totem lantern
+          const totem = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.28, 0),
+            new THREE.MeshStandardMaterial({ color: ls.col, emissive: ls.col, emissiveIntensity: 2.5 })
+          );
+          totem.position.set(ls.x, ly + 0.72, ls.z);
+          group.add(totem);
+          this.floaters.push({ mesh: totem, baseY: ly + 0.72, phase: ls.x, amp: 0.09 });
+        });
+      }
+
+      // 5. Bobbing Water Props (Swim Rings / Sunset Lanterns / Glowing Bioluminescent Orbs)
+      if (variant === 'sunny') {
+        const ringSpecs = [
+          { x: -4.2, z: -5.5, col: 0xf43f5e },
+          { x: 6.4, z: -7.2, col: 0xfacc15 },
+          { x: 1.5, z: -12.5, col: 0x38bdf8 },
+          { x: -8.6, z: -9.8, col: 0xa855f7 },
+          { x: 12.2, z: -4.4, col: 0x34d399 },
+        ];
+        ringSpecs.forEach((rg, i) => {
+          const torus = new THREE.Mesh(
+            new THREE.TorusGeometry(0.56, 0.19, 12, 24),
+            new THREE.MeshStandardMaterial({ color: rg.col, roughness: 0.25, metalness: 0.1 })
+          );
+          torus.rotation.x = Math.PI / 2;
+          torus.position.set(rg.x, 0.08, rg.z);
+          group.add(torus);
+          this.floaters.push({ mesh: torus, baseY: 0.08, phase: i * 1.4, amp: 0.055 });
+        });
+
+        const ballSpecs = [
+          { x: 2.2, z: 2.4, col: 0xfb923c },
+          { x: -3.5, z: -2.2, col: 0xf43f5e },
+          { x: 8.8, z: -1.8, col: 0x38bdf8 },
+        ];
+        ballSpecs.forEach((bl, i) => {
+          const by = Math.max(0.24, getHolodeckHeight('beach', bl.x, bl.z) + 0.28);
+          const ball = new THREE.Mesh(
+            new THREE.SphereGeometry(0.28, 14, 12),
+            new THREE.MeshStandardMaterial({ color: bl.col, roughness: 0.22 })
+          );
+          ball.position.set(bl.x, by, bl.z);
+          group.add(ball);
+          this.floaters.push({ mesh: ball, baseY: by, phase: i * 2.1 + 0.7, amp: by <= 0.3 ? 0.06 : 0.01 });
+        });
+      } else {
+        const orbSpecs =
+          variant === 'sanctuary'
+            ? [
+                { x: -5.5, z: -5.2, col: 0xfbbf24 },
+                { x: 3.4, z: -8.4, col: 0xfb923c },
+                { x: -1.8, z: -13.2, col: 0xfde68a },
+                { x: 14.5, z: -6.5, col: 0xf472b6 },
+                { x: -11.4, z: -9.0, col: 0xf59e0b },
+              ]
+            : [
+                { x: -4.2, z: -5.6, col: 0xec4899 },
+                { x: 5.8, z: -7.4, col: 0x22d3ee },
+                { x: 0.6, z: -12.8, col: 0xa855f7 },
+                { x: 11.4, z: -5.2, col: 0x34d399 },
+                { x: -14.2, z: -10.5, col: 0xfacc15 },
+                { x: 8.4, z: -14.2, col: 0xf472b6 },
+              ];
+        orbSpecs.forEach((ob, i) => {
+          const orb = new THREE.Mesh(
+            new THREE.SphereGeometry(variant === 'bodyart' ? 0.36 : 0.26, 14, 12),
+            new THREE.MeshStandardMaterial({
+              color: ob.col,
+              emissive: ob.col,
+              emissiveIntensity: variant === 'bodyart' ? 2.4 : 1.7,
+              roughness: 0.2,
+            })
+          );
+          orb.position.set(ob.x, 0.16, ob.z);
+          group.add(orb);
+          this.floaters.push({ mesh: orb, baseY: 0.16, phase: i * 1.5, amp: 0.07 });
+        });
+      }
+
+      this.el.setObject3D('mesh', group);
+    },
+    tick: function (time: number) {
+      const t = time * 0.001;
+      this.oceanUniforms.uTime.value = t;
+      this.palmCrowns.forEach((c: any, idx: number) => {
+        c.rotation.z = Math.sin(t * 0.95 + idx * 0.7) * 0.05;
+        c.rotation.x = Math.cos(t * 0.72 + idx * 0.9) * 0.035;
+      });
+      this.floaters.forEach((fl: any) => {
+        fl.mesh.position.y = fl.baseY + Math.sin(t * 1.9 + fl.phase) * fl.amp;
+        fl.mesh.rotation.z = Math.sin(t * 1.3 + fl.phase) * 0.14;
+      });
+    },
+  });
+
+  // 11. Animated Crowd of Swimmers Across Each Tropical Lagoon (Sunny Cove / Solstice Sanctuary / Body-Art Cove!)
+  AFRAME.registerComponent('beach-swimmer-crowd', {
+    schema: {
+      mode: { type: 'string', default: 'sunny' }, // 'sunny' | 'sanctuary' | 'bodyart'
+    },
+    init: function () {
+      const mode = (this.data.mode || 'sunny') as 'sunny' | 'sanctuary' | 'bodyart';
+      this.progId = (
+        mode === 'sanctuary' ? 'beach_sanctuary' : mode === 'bodyart' ? 'beach_bodyart' : 'beach'
+      ) as HolodeckProgramId;
+      const group = new THREE.Group();
+      this._camPos = new THREE.Vector3();
+      this._selfPos = new THREE.Vector3();
+
+      const swimmerIds =
+        mode === 'sanctuary'
+          ? (['hailey', 'bella', 'kendall'] as const)
+          : mode === 'bodyart'
+            ? (['dua', 'cara', 'lily'] as const)
+            : (['sydney', 'chloe', 'florence', 'ana', 'zoe'] as const);
+
+      const textureSets = swimmerIds.map((id) => {
+        const p = CREW_PROFILES[id];
+        return createDirectionalCrewTextures(
+          p.photoUrl,
+          p.chromaKey,
+          p.viewCrops,
+          '',
+          '',
+          p.accent,
+          p.holoTint,
+          p.bodyArtStyle
+        );
+      });
+
+      const baseConfigs = [
+        { cx: -6.2, cz: -5.5, rx: 3.4, rz: 2.2, speed: 0.32, phase: 0.2 },
+        { cx: 4.5, cz: -6.8, rx: 3.8, rz: 2.6, speed: -0.27, phase: 1.4 },
+        { cx: -1.4, cz: -10.5, rx: 4.6, rz: 2.8, speed: 0.25, phase: 2.5 },
+        { cx: 11.2, cz: -6.2, rx: 3.5, rz: 2.4, speed: 0.29, phase: 3.6 },
+        { cx: -15.5, cz: -14.2, rx: 4.2, rz: 3.0, speed: -0.24, phase: 0.9 },
+        { cx: 8.4, cz: -14.8, rx: 5.0, rz: 3.2, speed: 0.21, phase: 4.1 },
+        { cx: -7.5, cz: -15.5, rx: 4.5, rz: 2.9, speed: 0.26, phase: 5.2 },
+        { cx: 16.5, cz: -11.5, rx: 4.0, rz: 2.6, speed: -0.28, phase: 2.0 },
+        { cx: -19.2, cz: -7.8, rx: 3.4, rz: 2.5, speed: 0.26, phase: 3.1 },
+        { cx: 1.2, cz: -18.5, rx: 6.2, rz: 3.4, speed: -0.2, phase: 1.1 },
+        { cx: 14.0, cz: -1.8, rx: 2.4, rz: 1.6, speed: 0.33, phase: 4.8 },
+        { cx: -3.2, cz: -2.0, rx: 2.6, rz: 1.5, speed: -0.3, phase: 0.6 },
+      ];
+
+      const count = mode === 'sunny' ? 12 : mode === 'bodyart' ? 9 : 8;
+      const swimConfigs = baseConfigs.slice(0, count).map((cfg, idx) => ({
+        ...cfg,
+        texIdx: idx % textureSets.length,
+      }));
+
+      this.swimmers = swimConfigs.map((cfg) => {
+        const textures = textureSets[cfg.texIdx];
+        const root = new THREE.Group();
+        const billboard = new THREE.Group();
+        root.add(billboard);
+
+        const spriteMat = new THREE.MeshBasicMaterial({
+          map: textures[0],
+          transparent: true,
+          alphaTest: 0.14,
+          side: THREE.DoubleSide,
+        });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 1.78), spriteMat);
+        mesh.position.y = 0.89;
+        billboard.add(mesh);
+
+        const rippleMat = new THREE.MeshBasicMaterial({
+          color: mode === 'bodyart' ? 0x67e8f9 : mode === 'sanctuary' ? 0xfef3c7 : 0xe0f2fe,
+          transparent: true,
+          opacity: 0.55,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        const ripple = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.64, 24), rippleMat);
+        ripple.rotation.x = -Math.PI / 2;
+        root.add(ripple);
+
+        group.add(root);
+        return {
+          ...cfg,
+          root,
+          billboard,
+          spriteMat,
+          textures,
+          ripple,
+          currentView: 0,
+        };
+      });
+
+      this.el.setObject3D('mesh', group);
+    },
+    tick: function (time: number) {
+      const t = time * 0.001;
+      const cam = this.el.sceneEl?.camera;
+      if (cam) cam.getWorldPosition(this._camPos);
+
+      for (const s of this.swimmers) {
+        const a = t * s.speed + s.phase;
+        const x = s.cx + Math.cos(a) * s.rx;
+        const z = s.cz + Math.sin(a) * s.rz;
+        const vx = -Math.sin(a) * s.rx * s.speed;
+        const vz = Math.cos(a) * s.rz * s.speed;
+        const travelYaw = Math.atan2(vx, vz);
+
+        const seabedY = getHolodeckHeight(this.progId, x, z);
+        const swimY = Math.max(seabedY, -0.96) + Math.sin(t * 2.4 + s.phase) * 0.055;
+        s.root.position.set(x, swimY, z);
+
+        // Keep water foam ring locked cleanly at ocean surface y = 0.03
+        s.ripple.position.y = 0.03 - swimY;
+        const rs = 0.92 + Math.sin(t * 2.8 + s.phase) * 0.14;
+        s.ripple.scale.setScalar(rs);
+
+        if (cam) {
+          s.root.getWorldPosition(this._selfPos);
+          const camAngle = Math.atan2(
+            this._camPos.x - this._selfPos.x,
+            this._camPos.z - this._selfPos.z
+          );
+          s.billboard.rotation.y = camAngle;
+
+          let rel = camAngle - travelYaw;
+          while (rel > Math.PI) rel -= Math.PI * 2;
+          while (rel < -Math.PI) rel += Math.PI * 2;
+
+          let viewIdx = 0;
+          if (Math.abs(rel) <= Math.PI * 0.25) viewIdx = 0;
+          else if (rel < -Math.PI * 0.25 && rel >= -Math.PI * 0.75) viewIdx = 1;
+          else if (Math.abs(rel) > Math.PI * 0.75) viewIdx = 2;
+          else viewIdx = 3;
+
+          if (viewIdx !== s.currentView && s.textures[viewIdx]) {
+            s.currentView = viewIdx;
+            s.spriteMat.map = s.textures[viewIdx];
+            s.spriteMat.needsUpdate = true;
+          }
+        }
+      }
     },
   });
 }

@@ -37,7 +37,7 @@ export function ControlsModal({ onClose }: ControlsModalProps) {
             <dl className="mt-2.5 space-y-2 text-slate-300">
               <div className="flex items-baseline justify-between gap-4 border-b border-slate-800/80 pb-2">
                 <dt className="text-slate-400">Thumbstick forward → release</dt>
-                <dd className="text-right font-medium text-white">Magnetic teleport to deck pads &amp; seats</dd>
+                <dd className="text-right font-medium text-white">Teleport to deck, seats, and swimmable water</dd>
               </div>
               <div className="flex items-baseline justify-between gap-4 border-b border-slate-800/80 pb-2">
                 <dt className="text-slate-400">Right thumbstick left / right</dt>
@@ -45,11 +45,11 @@ export function ControlsModal({ onClose }: ControlsModalProps) {
               </div>
               <div className="flex items-baseline justify-between gap-4 border-b border-slate-800/80 pb-2">
                 <dt className="text-slate-400">Laser pointer &amp; Trigger</dt>
-                <dd className="text-right font-medium text-white">Talk to crew, open nearby airlocks &amp; consoles</dd>
+                <dd className="text-right font-medium text-white">Quick NPC greeting, open airlocks &amp; consoles</dd>
               </div>
               <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-slate-400">Moving between bays</dt>
-                <dd className="text-right font-medium text-white">Seamless in VR — teleport near any door and click it</dd>
+                <dt className="text-slate-400">B (Right) or Y (Left) Button</dt>
+                <dd className="text-right font-medium text-white">Context Commands (NPC Dialogue, Follow Me, Holodeck Arch)</dd>
               </div>
             </dl>
           </div>
@@ -58,20 +58,20 @@ export function ControlsModal({ onClose }: ControlsModalProps) {
             <h3 className="font-semibold text-amber-300">Desktop (Preview)</h3>
             <dl className="mt-2.5 space-y-2 text-slate-300">
               <div className="flex items-baseline justify-between gap-4 border-b border-slate-800/80 pb-2">
-                <dt className="text-slate-400">Click deck, pad, or chair</dt>
-                <dd className="text-right font-medium text-white">Teleport with magnetic snap &amp; seated view</dd>
+                <dt className="text-slate-400">Click deck, water, pad, or chair</dt>
+                <dd className="text-right font-medium text-white">Teleport with magnetic snap &amp; swimming buoyancy</dd>
               </div>
               <div className="flex items-baseline justify-between gap-4 border-b border-slate-800/80 pb-2">
-                <dt className="text-slate-400">Hold Left Mouse + Drag</dt>
-                <dd className="text-right font-medium text-white">360° camera look around</dd>
+                <dt className="text-slate-400">Left-Click NPC · Right-Click / Key C</dt>
+                <dd className="text-right font-medium text-white">Quick greeting · Context Command Menu (Dialogue &amp; Follow)</dd>
               </div>
               <div className="flex items-baseline justify-between gap-4 border-b border-slate-800/80 pb-2">
-                <dt className="text-slate-400">Q / E or ← → Arrows</dt>
-                <dd className="text-right font-medium text-white">Snap turn camera by 30°</dd>
+                <dt className="text-slate-400">Hold Left Mouse + Drag · Q / E</dt>
+                <dd className="text-right font-medium text-white">360° look around · 30° snap turn</dd>
               </div>
               <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-slate-400">Key H</dt>
-                <dd className="text-right font-medium text-white">Hide or show bottom navigation dock</dd>
+                <dt className="text-slate-400">Key H / Key M</dt>
+                <dd className="text-right font-medium text-white">Toggle dock / open Deck Map</dd>
               </div>
             </dl>
           </div>

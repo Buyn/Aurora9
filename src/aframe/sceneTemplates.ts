@@ -108,8 +108,7 @@ function buildBridgeRoom(): string {
     <a-entity position="5.9 1.9 -1.65" rotation="0 -90 0"
       console-display="channel: deck; title: DECK TELEMETRY; line3: 9 Bays · Bio-Dome 780 m² · Holodeck; accent: #f59e0b; graph: bars; width: 2.2; height: 1.35"></a-entity>
 
-    <!-- First Officer (XO) Scarlett Ripley — 4-Directional Camera-Relative Billboard (Player is the Captain!) -->
-    <a-entity position="-2.45 0 1.25" crew-sprite="profileId: scarlett; facing: 45"></a-entity>
+    <!-- First Officer & visiting crew are spawned dynamically via room-crew-manager -->
 
     <!-- Bulkhead Portal Doors (Proximity Required) -->
     <a-entity position="0 0 5.65" rotation="0 180 0"
@@ -299,11 +298,11 @@ function buildHydroponicsRoom(): string {
     <a-plane position="0 7.2 12.72" rotation="0 180 0" width="29.6" height="6.6"
       material="color: #a7f3d0; opacity: 0.09; transparent: true; depthWrite: false"></a-plane>
 
-    <!-- Grand Bio-Dome Structural Rib Arches & Overhead Glass Skylight -->
-    <a-entity position="0 0 -9.0" hull-rib-arch="width: 29.4; height: 10.5; accent: #34d399"></a-entity>
-    <a-entity position="0 0 -3.0" hull-rib-arch="width: 29.4; height: 10.5; accent: #34d399"></a-entity>
-    <a-entity position="0 0 3.0" hull-rib-arch="width: 29.4; height: 10.5; accent: #34d399"></a-entity>
-    <a-entity position="0 0 9.0" hull-rib-arch="width: 29.4; height: 10.5; accent: #34d399"></a-entity>
+    <!-- Grand Bio-Dome Structural Rib Arches & Overhead Glass Skylight (Positioned cleanly clear of East Doors at z = ±3.2) -->
+    <a-entity position="0 0 -10.2" hull-rib-arch="width: 29.4; height: 10.5; accent: #34d399"></a-entity>
+    <a-entity position="0 0 -6.0" hull-rib-arch="width: 29.4; height: 10.5; accent: #34d399"></a-entity>
+    <a-entity position="0 0 6.0" hull-rib-arch="width: 29.4; height: 10.5; accent: #34d399"></a-entity>
+    <a-entity position="0 0 10.2" hull-rib-arch="width: 29.4; height: 10.5; accent: #34d399"></a-entity>
     <a-plane position="0 10.48 0" rotation="90 0 0" width="29.4" height="25.6"
       material="color: #a7f3d0; opacity: 0.11; transparent: true; depthWrite: false"></a-plane>
 
@@ -364,10 +363,9 @@ function buildHydroponicsRoom(): string {
     <a-entity position="14.56 1.25 0" rotation="0 -90 0"
       ship-switch="event: ship-cycle-garden; label: LIGHT MODE; accent: #34d399"></a-entity>
 
-    <!-- Chief Botanist Zendaya Granger (4-Directional Billboard) & Hover Drone -->
-    <a-entity position="${pt(8.6, -0.7)}" crew-sprite="profileId: zendaya; facing: -65"></a-entity>
+    <!-- Hover Drone (Crew members spawn dynamically via room-crew-manager) -->
     <a-entity position="3.4 2.4 4.4"
-      ship-drone="name: Drone Flora; accent: #34d399; patrolAxis: circle; patrolRange: 4.8; height: 2.6; greeting: Pollination across all 4 Bio-Dome zones is complete, Captain! Try teleporting up to the summit!"></a-entity>
+      ship-drone="name: Drone Flora; accent: #34d399; patrolAxis: circle; patrolRange: 4.8; height: 2.6; greeting: Pollination across all 4 Bio-Dome zones is complete, Captain! Try wading in the lagoon or teleporting up to the summit!"></a-entity>
 
     <!-- East Wall Bulkhead Portals to Bridge & Corridor -->
     <a-entity position="14.68 0 -3.2" rotation="0 -90 0"
@@ -403,13 +401,15 @@ function buildObservatoryRoom(): string {
     <a-entity light="type: directional; color: #fde68a; intensity: 0.9" position="8 6 -6"></a-entity>
     <a-entity light="type: point; color: #818cf8; intensity: 1.8; distance: 12" position="0.4 2.4 0"></a-entity>
 
-    <!-- Walkable Free-Teleport D-Shaped Floor -->
-    <a-plane position="-2.55 0 0" rotation="-90 0 0" width="5.35" height="12.1"
+    <!-- Walkable Free-Teleport D-Shaped Floor (Non-Overlapping West Vestibule x<=0 + East Semicircle x>=0 — Zero Z-Fighting!) -->
+    <a-plane position="-2.59 0 0" rotation="-90 0 0" width="5.18" height="12.16"
       teleport-floor
-      procedural-material="kind: deck; accent: #818cf8; repeatX: 3; repeatY: 6; metalness: 0.5; roughness: 0.45"></a-plane>
-    <a-cylinder position="0 -0.1 0" radius="6.08" height="0.2" segments-radial="24"
+      procedural-material="kind: deck; accent: #818cf8; repeatX: 2.55; repeatY: 6; metalness: 0.5; roughness: 0.45"></a-plane>
+    <a-circle position="0 0 0" rotation="-90 0 0" radius="6.08" segments="36" theta-start="-90" theta-length="180"
       teleport-floor
-      procedural-material="kind: deck; accent: #818cf8; repeatX: 5; repeatY: 5; metalness: 0.5; roughness: 0.45"></a-cylinder>
+      procedural-material="kind: deck; accent: #818cf8; repeatX: 6; repeatY: 6; metalness: 0.5; roughness: 0.45"></a-circle>
+    <a-cylinder position="0 -0.14 0" radius="6.08" height="0.2" segments-radial="36"
+      material="color: #131c2e; metalness: 0.65; roughness: 0.5"></a-cylinder>
 
     <!-- Clean Unobstructed West Bulkhead Vestibule (Zero Ring Overlap on Doors!) -->
     <a-box position="-5.18 2.35 0" width="0.3" height="4.72" depth="12.15"
@@ -474,8 +474,7 @@ function buildObservatoryRoom(): string {
     <a-entity id="orreryScreen" position="-4.94 1.85 0.2" rotation="0 90 0"
       console-display="channel: orrery; title: STELLAR ORRERY; accent: #818cf8; graph: orbit; width: 1.55; height: 1.0"></a-entity>
 
-    <!-- Chief Astrophysicist Margot Organa (4-Directional Billboard) -->
-    <a-entity position="-1.75 0 2.35" crew-sprite="profileId: margot; facing: 60"></a-entity>
+    <!-- Crew members spawn dynamically via room-crew-manager -->
 
     <!-- Bulkhead Portals Cleanly Mounted on Straight West Hull Wall -->
     <a-entity position="-4.94 0 -2.0" rotation="0 90 0"
@@ -568,9 +567,7 @@ function buildLoungeRoom(): string {
     <!-- Decorative Corner Potted Tree From Hydroponics -->
     <a-entity position="4.55 0 -4.35" garden-tree="scale: 0.56; tint: #22c55e"></a-entity>
 
-    <!-- Head Culinary Officer Audrey Everdeen & Chief Medical Officer Natalie Arwen (4-Directional Billboards) -->
-    <a-entity position="-2.05 0 -3.2" crew-sprite="profileId: audrey; facing: 20"></a-entity>
-    <a-entity position="-0.15 0 1.35" crew-sprite="profileId: natalie; facing: -35"></a-entity>
+    <!-- Crew members spawn dynamically via room-crew-manager -->
 
     <!-- Bulkhead Portals to Corridor & Cryobay -->
     <a-entity position="-5.5 0 -0.6" rotation="0 90 0"
@@ -802,8 +799,7 @@ function buildEngineeringRoom(): string {
     <a-entity position="0 0.96 -3.54" rotation="-22 180 0"
       ship-switch="event: ship-cycle-reactor; label: REACTOR MODE; accent: #f59e0b"></a-entity>
 
-    <!-- Chief Engineer Gal Croft (4-Directional Billboard) -->
-    <a-entity position="2.95 0 -2.75" crew-sprite="profileId: gal; facing: -45"></a-entity>
+    <!-- Crew members spawn dynamically via room-crew-manager -->
 
     <!-- Bulkhead Portals -->
     <a-entity position="0 0 -6.28" rotation="0 0 0"
@@ -859,12 +855,12 @@ export function buildHolodeckRoom(program: HolodeckProgramId = getActiveHolodeck
         material="color: #facc15; emissive: #eab308; emissiveIntensity: 1.4"></a-box>
 
       <!-- Interactive Star Trek Holodeck Program Computer Arch (Front & Center on Arrival!) -->
-      <a-entity position="0.4 0 -1.6" rotation="0 62 0"
+      <a-entity id="holodeckArchGroup" position="0.4 0 -1.6" rotation="0 62 0"
         holodeck-terminal="activeProgram: grid"></a-entity>
 
       <!-- Patrolling Holodeck Projection Calibration Drone -->
       <a-entity position="-3.2 2.2 2.4"
-        ship-drone="name: Holo-Drone Prism; accent: #facc15; patrolAxis: circle; patrolRange: 3.4; height: 2.3; greeting: Holographic grid online, Captain! Choose Knights' Castle, Magic Forest, or Dragon's Cave at the computer arch."></a-entity>
+        ship-drone="name: Holo-Drone Prism; accent: #facc15; patrolAxis: circle; patrolRange: 3.4; height: 2.3; greeting: Holographic grid online, Captain! Launch Fantasy Realm or Tropical Beach at the arch, or press the Context Command button anytime to summon the Arch!"></a-entity>
 
       <!-- East Bulkhead Airlock Door Back to Ship Corridor -->
       <a-entity position="8.68 0 0" rotation="0 -90 0"
@@ -952,8 +948,9 @@ export function buildHolodeckRoom(program: HolodeckProgramId = getActiveHolodeck
       <a-entity position="26 ${cavePortalY.toFixed(2)} -20" rotation="0 -55 0"
         holo-realm-portal="target: dragon_cave; from: castle; title: DRAGON'S CAVE; subtitle: Volcanic lair of the fire dragon Ignis; accent: #fb923c"></a-entity>
 
-      <!-- Always-Accessible Holodeck Program Terminal & Ship Corridor Exit Arch -->
-      <a-entity position="14 ${controlY.toFixed(2)} 14" rotation="0 -145 0">
+      <!-- Star Trek Auto-Fading Holodeck Computer Arch & Ship Exit (Summonable/Dismissable via Context Command!) -->
+      <a-entity id="holodeckArchGroup" position="14 ${controlY.toFixed(2)} 14" rotation="0 -145 0"
+        holodeck-arch-controller="autoHideSec: 22">
         <a-entity position="-1.55 0 0" holodeck-terminal="activeProgram: castle"></a-entity>
         <a-entity position="1.55 0 0" bulkhead-portal="target: corridor; from: holodeck; accent: #60a5fa"></a-entity>
       </a-entity>
@@ -1043,8 +1040,9 @@ export function buildHolodeckRoom(program: HolodeckProgramId = getActiveHolodeck
       <!-- Massive 92m x 92m Sculpted Woodland Glade Terrain (Freely Teleportable!) -->
       <a-entity holo-terrain="program: forest" teleport-floor></a-entity>
 
-      <!-- Shimmering Bioluminescent Fairy Reflecting Pool -->
+      <!-- Shimmering Bioluminescent Fairy Reflecting Pool (Freely Teleportable!) -->
       <a-circle position="-11.5 -0.14 -5.5" rotation="-90 0 0" radius="6.35" segments="36"
+        teleport-floor
         material="color: #22d3ee; emissive: #0e7490; emissiveIntensity: 0.75; opacity: 0.78; transparent: true; roughness: 0.14; metalness: 0.35"></a-circle>
 
       <!-- 22m Bioluminescent Ancient Spirit Tree (Tree of Light) -->
@@ -1094,8 +1092,9 @@ export function buildHolodeckRoom(program: HolodeckProgramId = getActiveHolodeck
       <a-entity position="-26 ${cavePortalY.toFixed(2)} -20" rotation="0 52 0"
         holo-realm-portal="target: dragon_cave; from: forest; title: DRAGON'S CAVE; subtitle: Volcanic grotto of Ignis; accent: #fb923c"></a-entity>
 
-      <!-- Always-Accessible Holodeck Program Terminal & Ship Corridor Exit Arch -->
-      <a-entity position="14 ${controlY.toFixed(2)} 14" rotation="0 -145 0">
+      <!-- Star Trek Auto-Fading Holodeck Computer Arch & Ship Exit (Summonable/Dismissable via Context Command!) -->
+      <a-entity id="holodeckArchGroup" position="14 ${controlY.toFixed(2)} 14" rotation="0 -145 0"
+        holodeck-arch-controller="autoHideSec: 22">
         <a-entity position="-1.55 0 0" holodeck-terminal="activeProgram: forest"></a-entity>
         <a-entity position="1.55 0 0" bulkhead-portal="target: corridor; from: holodeck; accent: #60a5fa"></a-entity>
       </a-entity>
@@ -1110,7 +1109,242 @@ export function buildHolodeckRoom(program: HolodeckProgramId = getActiveHolodeck
     `;
   }
 
-  // 4. VOLCANIC BASALT CAVERN: DRAGON'S CAVE (84m x 84m x 24m)
+  // 4. SUNNY COVE TROPICAL BEACH (92m x 92m Golden Bay, Swimmable Turquoise Ocean, Coastal Portals to Sanctuary & Body-Art Cove!)
+  if (program === 'beach') {
+    const controlY = getHolodeckHeight('beach', 18, 20);
+    const sanctPortalY = getHolodeckHeight('beach', -25.5, 10.5);
+    const bodyartPortalY = getHolodeckHeight('beach', 25.5, 10.5);
+    const bPt = (x: number, z: number, dy = 0) =>
+      `${x} ${(getRoomFloorHeight('holodeck', x, z, 'beach') + dy).toFixed(2)} ${z}`;
+
+    const sunbedCabanas = [
+      { x: -6.5, z: 11.2, rotDeg: 8.6, accent: '#f43f5e' },
+      { x: 4.8, z: 11.4, rotDeg: -6.9, accent: '#06b6d4' },
+      { x: 10.6, z: 12.2, rotDeg: -14.3, accent: '#f59e0b' },
+      { x: -2.0, z: 13.6, rotDeg: 2.9, accent: '#8b5cf6' },
+    ];
+    const sunbedPadsHtml = sunbedCabanas
+      .map((cb) => {
+        const cy = getHolodeckHeight('beach', cb.x, cb.z);
+        return `
+      <a-entity position="${cb.x} ${cy.toFixed(2)} ${cb.z}" rotation="0 ${cb.rotDeg} 0">
+        <a-entity position="-0.95 0.52 0.1" rotation="0 0 0"
+          teleport-pad="accent: ${cb.accent}; seat: true; seatOffsetY: -0.34; radius: 0.25; snapRadius: 0.9; useFaceYaw: true"></a-entity>
+        <a-entity position="0.95 0.52 0.1" rotation="0 0 0"
+          teleport-pad="accent: ${cb.accent}; seat: true; seatOffsetY: -0.34; radius: 0.25; snapRadius: 0.9; useFaceYaw: true"></a-entity>
+      </a-entity>`;
+      })
+      .join('');
+
+    return `
+      <!-- Sunlit Tropical Sky Dome with Fluffy Clouds & Distant Islands -->
+      <a-sky radius="175" procedural-material="kind: sky-beach; side: back"></a-sky>
+
+      <!-- Warm Tropical Sunshine & Turquoise Ocean Bounce Lighting -->
+      <a-entity light="type: hemisphere; color: #e0f7ff; groundColor: #c8a26d; intensity: 1.12"></a-entity>
+      <a-entity light="type: directional; color: #fff7d6; intensity: 1.38" position="-24 44 -28"></a-entity>
+      <a-entity light="type: point; color: #38bdf8; intensity: 1.35; distance: 45" position="0 4.5 -10"></a-entity>
+
+      <!-- Massive 92m x 92m Sculpted Golden Sandy Cove & Sloping Seabed (Freely Teleportable!) -->
+      <a-entity holo-terrain="program: beach" teleport-floor></a-entity>
+
+      <!-- Animated GLSL Turquoise Ocean, Walkable Pier, Swaying Palms, Umbrellas, Sunbeds & Beach Balls -->
+      <a-entity tropical-beach-env="variant: sunny" teleport-floor></a-entity>
+
+      <!-- 12 Bustling Animated Short-Haired Beach Swimmers Gliding Across the Turquoise Bay! -->
+      <a-entity beach-swimmer-crowd="mode: sunny"></a-entity>
+
+      <!-- 5 Interactive Photorealistic Short-Haired Beach Swimmers -->
+      <a-entity position="${bPt(3.4, 5.2)}" crew-sprite="profileId: sydney; facing: 15"></a-entity>
+      <a-entity position="${bPt(-4.8, -2.5)}" crew-sprite="profileId: chloe; facing: 25"></a-entity>
+      <a-entity position="${bPt(8.2, 9.6)}" crew-sprite="profileId: florence; facing: -30"></a-entity>
+      <a-entity position="${bPt(1.5, -8.5)}" crew-sprite="profileId: ana; facing: 10"></a-entity>
+      <a-entity position="${bPt(11.8, -6.2)}" crew-sprite="profileId: zoe; facing: -25"></a-entity>
+
+      <!-- 8 Seated Magnetic Sunbed Lounger Pads Facing the Ocean -->
+      ${sunbedPadsHtml}
+
+      <!-- COASTAL TROPICAL SUB-REALM PORTALS: Travel Directly to Solstice Sanctuary & Painted Sands Body-Art Cove! -->
+      <a-entity position="-25.5 ${sanctPortalY.toFixed(2)} 10.5" rotation="0 74 0"
+        holo-realm-portal="target: beach_sanctuary; from: beach; title: SOLSTICE COVE; subtitle: Clothing-optional sunset sun sanctuary; accent: #f59e0b"></a-entity>
+      <a-entity position="25.5 ${bodyartPortalY.toFixed(2)} 10.5" rotation="0 -74 0"
+        holo-realm-portal="target: beach_bodyart; from: beach; title: PAINTED SANDS; subtitle: Tropical UV body-art festival beach; accent: #ec4899"></a-entity>
+
+      <!-- Star Trek Auto-Fading Holodeck Computer Arch & Ship Exit (Summonable/Dismissable via Context Command!) -->
+      <a-entity id="holodeckArchGroup" position="18 ${controlY.toFixed(2)} 20" rotation="0 -145 0"
+        holodeck-arch-controller="autoHideSec: 22">
+        <a-entity position="-1.55 0 0" holodeck-terminal="activeProgram: beach"></a-entity>
+        <a-entity position="1.55 0 0" bulkhead-portal="target: corridor; from: holodeck; accent: #60a5fa"></a-entity>
+      </a-entity>
+
+      <!-- Landmark Magnetic Teleport Waypoints -->
+      <a-entity position="${bPt(0, 15, 0.02)}" teleport-pad="accent: #06b6d4; snapRadius: 1.35"></a-entity>
+      <a-entity position="${bPt(0, 5.4, 0.02)}" teleport-pad="accent: #38bdf8; snapRadius: 1.35"></a-entity>
+      <a-entity position="-12.5 0.50 1.5" teleport-pad="accent: #f59e0b; snapRadius: 1.3"></a-entity>
+      <a-entity position="-12.5 0.50 -9.5" teleport-pad="accent: #f59e0b; snapRadius: 1.35"></a-entity>
+      <a-entity position="0 0.03 -5.5" teleport-pad="accent: #22d3ee; snapRadius: 1.45"></a-entity>
+      <a-entity position="6.2 0.03 -11.5" teleport-pad="accent: #06b6d4; snapRadius: 1.45"></a-entity>
+      <a-entity position="${bPt(-22.0, 10.6, 0.02)}" teleport-pad="accent: #f59e0b; snapRadius: 1.45"></a-entity>
+      <a-entity position="${bPt(22.0, 10.6, 0.02)}" teleport-pad="accent: #ec4899; snapRadius: 1.45"></a-entity>
+    `;
+  }
+
+  // 4B. SOLSTICE COVE · CLOTHING-OPTIONAL SUN SANCTUARY (Golden-Hour Secluded Bay, Bamboo Cabanas & Sunset Driftwood Deck!)
+  if (program === 'beach_sanctuary') {
+    const controlY = getHolodeckHeight('beach_sanctuary', 16, 19);
+    const sunnyPortalY = getHolodeckHeight('beach_sanctuary', 25.5, 10.5);
+    const bodyartPortalY = getHolodeckHeight('beach_sanctuary', -25.5, 10.5);
+    const sPt = (x: number, z: number, dy = 0) =>
+      `${x} ${(getRoomFloorHeight('holodeck', x, z, 'beach_sanctuary') + dy).toFixed(2)} ${z}`;
+
+    const sanctuaryCabanas = [
+      { x: -7.2, z: 11.4, rotDeg: 10.3, accent: '#f59e0b' },
+      { x: -1.4, z: 12.6, rotDeg: 2.3, accent: '#fb923c' },
+      { x: 4.8, z: 11.6, rotDeg: -8.0, accent: '#f472b6' },
+    ];
+    const sanctuaryPadsHtml = sanctuaryCabanas
+      .map((cb) => {
+        const cy = getHolodeckHeight('beach_sanctuary', cb.x, cb.z);
+        return `
+      <a-entity position="${cb.x} ${cy.toFixed(2)} ${cb.z}" rotation="0 ${cb.rotDeg} 0">
+        <a-entity position="-0.92 0.52 0.1" rotation="0 0 0"
+          teleport-pad="accent: ${cb.accent}; seat: true; seatOffsetY: -0.34; radius: 0.25; snapRadius: 0.9; useFaceYaw: true"></a-entity>
+        <a-entity position="0.92 0.52 0.1" rotation="0 0 0"
+          teleport-pad="accent: ${cb.accent}; seat: true; seatOffsetY: -0.34; radius: 0.25; snapRadius: 0.9; useFaceYaw: true"></a-entity>
+      </a-entity>`;
+      })
+      .join('');
+
+    return `
+      <!-- Warm Golden-Hour Sunset Sky Over Secluded Sanctuary Bay -->
+      <a-sky radius="175" procedural-material="kind: sky-beach-sunset; side: back"></a-sky>
+
+      <!-- Warm Golden Sunset, Amber Lantern & Coral Ocean Lighting -->
+      <a-entity light="type: hemisphere; color: #ffedd5; groundColor: #9a5b38; intensity: 1.08"></a-entity>
+      <a-entity light="type: directional; color: #fed7aa; intensity: 1.32" position="0 18 -36"></a-entity>
+      <a-entity light="type: point; color: #fb923c; intensity: 1.8; distance: 38" position="0 4.5 11"></a-entity>
+      <a-entity light="type: point; color: #fde68a; intensity: 1.4; distance: 32" position="11 3.5 -2"></a-entity>
+
+      <!-- Sculpted Secluded Crescent Sanctuary Bay & Sheltering Bluffs -->
+      <a-entity holo-terrain="program: beach_sanctuary" teleport-floor></a-entity>
+
+      <!-- Sunset Coral-Turquoise GLSL Ocean, Driftwood Sun-Deck, Bamboo Privacy Screens & Draped Linen Cabanas -->
+      <a-entity tropical-beach-env="variant: sanctuary" teleport-floor></a-entity>
+
+      <!-- 8 Relaxed Animated Lagoon Swimmers in the Warm Sunset Surf -->
+      <a-entity beach-swimmer-crowd="mode: sanctuary"></a-entity>
+
+      <!-- 3 Interactive Free-Spirit Sanctuary Guests: Hailey Monroe, Bella Sol & Kendall Star -->
+      <a-entity position="${sPt(-2.8, 6.2)}" crew-sprite="profileId: hailey; facing: 15"></a-entity>
+      <a-entity position="10.8 0.46 -3.8" crew-sprite="profileId: bella; facing: -28"></a-entity>
+      <a-entity position="${sPt(3.2, -4.8)}" crew-sprite="profileId: kendall; facing: 12"></a-entity>
+
+      <!-- 6 Seated Bohemian Linen Cabana Lounger Teleport Pads -->
+      ${sanctuaryPadsHtml}
+
+      <!-- COASTAL PORTALS: Return to Sunny Cove or Enter Painted Sands Body-Art Cove -->
+      <a-entity position="25.5 ${sunnyPortalY.toFixed(2)} 10.5" rotation="0 -74 0"
+        holo-realm-portal="target: beach; from: beach_sanctuary; title: SUNNY COVE; subtitle: Bright midday turquoise bay & timber pier; accent: #06b6d4"></a-entity>
+      <a-entity position="-25.5 ${bodyartPortalY.toFixed(2)} 10.5" rotation="0 74 0"
+        holo-realm-portal="target: beach_bodyart; from: beach_sanctuary; title: PAINTED SANDS; subtitle: Neon tropical body-art festival beach; accent: #ec4899"></a-entity>
+
+      <!-- Star Trek Auto-Fading Holodeck Computer Arch & Ship Exit -->
+      <a-entity id="holodeckArchGroup" position="16 ${controlY.toFixed(2)} 19" rotation="0 -145 0"
+        holodeck-arch-controller="autoHideSec: 22">
+        <a-entity position="-1.55 0 0" holodeck-terminal="activeProgram: beach_sanctuary"></a-entity>
+        <a-entity position="1.55 0 0" bulkhead-portal="target: corridor; from: holodeck; accent: #60a5fa"></a-entity>
+      </a-entity>
+
+      <!-- Landmark Magnetic Teleport Waypoints (Shoreline, Driftwood Sunset Deck, Cabanas & Lagoon) -->
+      <a-entity position="${sPt(0, 14.5, 0.02)}" teleport-pad="accent: #f59e0b; snapRadius: 1.35"></a-entity>
+      <a-entity position="${sPt(0, 5.2, 0.02)}" teleport-pad="accent: #fb923c; snapRadius: 1.35"></a-entity>
+      <a-entity position="11.0 0.48 1.4" teleport-pad="accent: #fde047; snapRadius: 1.3"></a-entity>
+      <a-entity position="11.0 0.48 -7.4" teleport-pad="accent: #fde047; snapRadius: 1.35"></a-entity>
+      <a-entity position="-1.2 0.03 -5.8" teleport-pad="accent: #f472b6; snapRadius: 1.45"></a-entity>
+      <a-entity position="${sPt(22.0, 10.6, 0.02)}" teleport-pad="accent: #06b6d4; snapRadius: 1.45"></a-entity>
+      <a-entity position="${sPt(-22.0, 10.6, 0.02)}" teleport-pad="accent: #ec4899; snapRadius: 1.45"></a-entity>
+    `;
+  }
+
+  // 4C. PAINTED SANDS · TROPICAL BODY-ART FESTIVAL COVE (Twilight UV Paint Studios, Neon Boardwalk & Bioluminescent Lagoon!)
+  if (program === 'beach_bodyart') {
+    const controlY = getHolodeckHeight('beach_bodyart', 16, 19);
+    const sunnyPortalY = getHolodeckHeight('beach_bodyart', -25.5, 10.5);
+    const sanctPortalY = getHolodeckHeight('beach_bodyart', 25.5, 10.5);
+    const aPt = (x: number, z: number, dy = 0) =>
+      `${x} ${(getRoomFloorHeight('holodeck', x, z, 'beach_bodyart') + dy).toFixed(2)} ${z}`;
+
+    const festivalLounges = [
+      { x: -5.6, z: 10.8, accent: '#ec4899' },
+      { x: 1.6, z: 12.2, accent: '#a855f7' },
+      { x: 7.4, z: 10.6, accent: '#22d3ee' },
+    ];
+    const festivalPadsHtml = festivalLounges
+      .map((fl) => {
+        const cy = getHolodeckHeight('beach_bodyart', fl.x, fl.z);
+        return `
+      <a-entity position="${fl.x} ${cy.toFixed(2)} ${fl.z}">
+        <a-entity position="-0.95 0.42 0" rotation="0 0 0"
+          teleport-pad="accent: ${fl.accent}; seat: true; seatOffsetY: -0.36; radius: 0.25; snapRadius: 0.9; useFaceYaw: true"></a-entity>
+        <a-entity position="0.95 0.42 0" rotation="0 0 0"
+          teleport-pad="accent: ${fl.accent}; seat: true; seatOffsetY: -0.36; radius: 0.25; snapRadius: 0.9; useFaceYaw: true"></a-entity>
+      </a-entity>`;
+      })
+      .join('');
+
+    return `
+      <!-- Radiant Violet-Magenta Tropical Festival Dusk Sky -->
+      <a-sky radius="175" procedural-material="kind: sky-beach-bodyart; side: back"></a-sky>
+
+      <!-- Vibrant UV Festival Lighting, Neon Tiki Glow & Bioluminescent Lagoon Bounce -->
+      <a-entity light="type: hemisphere; color: #f5d0fe; groundColor: #2e1065; intensity: 1.0"></a-entity>
+      <a-entity light="type: directional; color: #fbcfe8; intensity: 0.95" position="14 28 -26"></a-entity>
+      <a-entity light="type: point; color: #ec4899; intensity: 2.3; distance: 36" position="-11 4.2 14"></a-entity>
+      <a-entity light="type: point; color: #22d3ee; intensity: 2.3; distance: 36" position="10 4.2 13"></a-entity>
+      <a-entity light="type: point; color: #a855f7; intensity: 1.9; distance: 40" position="0 5.0 -6"></a-entity>
+
+      <!-- Sculpted Festival Sand Amphitheater & Bioluminescent Lagoon Seabed -->
+      <a-entity holo-terrain="program: beach_bodyart" teleport-floor></a-entity>
+
+      <!-- Bioluminescent GLSL Ocean, Neon Festival Boardwalk, UV Body-Art Tiki Paint Studios & Glowing Orbs -->
+      <a-entity tropical-beach-env="variant: bodyart" teleport-floor></a-entity>
+
+      <!-- 9 Luminous Body-Art Swimmers Gliding Through the Bioluminescent Lagoon -->
+      <a-entity beach-swimmer-crowd="mode: bodyart"></a-entity>
+
+      <!-- 3 Interactive Body-Art Festival Guests: Dua Vega, Cara Skye & Lily Breeze -->
+      <a-entity position="${aPt(2.4, 6.2)}" crew-sprite="profileId: dua; facing: -14"></a-entity>
+      <a-entity position="${aPt(-4.4, 7.6)}" crew-sprite="profileId: cara; facing: 22"></a-entity>
+      <a-entity position="${aPt(-1.6, -4.4)}" crew-sprite="profileId: lily; facing: 10"></a-entity>
+
+      <!-- 6 Seated Neon Festival Lounge Cushion Teleport Pads -->
+      ${festivalPadsHtml}
+
+      <!-- COASTAL PORTALS: Travel to Sunny Cove or Solstice Sanctuary -->
+      <a-entity position="-25.5 ${sunnyPortalY.toFixed(2)} 10.5" rotation="0 74 0"
+        holo-realm-portal="target: beach; from: beach_bodyart; title: SUNNY COVE; subtitle: Bright midday turquoise bay & timber pier; accent: #06b6d4"></a-entity>
+      <a-entity position="25.5 ${sanctPortalY.toFixed(2)} 10.5" rotation="0 -74 0"
+        holo-realm-portal="target: beach_sanctuary; from: beach_bodyart; title: SOLSTICE COVE; subtitle: Clothing-optional sunset sun sanctuary; accent: #f59e0b"></a-entity>
+
+      <!-- Star Trek Auto-Fading Holodeck Computer Arch & Ship Exit -->
+      <a-entity id="holodeckArchGroup" position="16 ${controlY.toFixed(2)} 19" rotation="0 -145 0"
+        holodeck-arch-controller="autoHideSec: 22">
+        <a-entity position="-1.55 0 0" holodeck-terminal="activeProgram: beach_bodyart"></a-entity>
+        <a-entity position="1.55 0 0" bulkhead-portal="target: corridor; from: holodeck; accent: #60a5fa"></a-entity>
+      </a-entity>
+
+      <!-- Landmark Magnetic Teleport Waypoints (Shoreline, Illuminated Boardwalk, Paint Tiki Studios & Lagoon) -->
+      <a-entity position="${aPt(0, 14.5, 0.02)}" teleport-pad="accent: #ec4899; snapRadius: 1.35"></a-entity>
+      <a-entity position="${aPt(0, 5.2, 0.02)}" teleport-pad="accent: #22d3ee; snapRadius: 1.35"></a-entity>
+      <a-entity position="-11.0 0.50 1.2" teleport-pad="accent: #ec4899; snapRadius: 1.3"></a-entity>
+      <a-entity position="-11.0 0.50 -7.2" teleport-pad="accent: #22d3ee; snapRadius: 1.35"></a-entity>
+      <a-entity position="1.5 0.03 -6.4" teleport-pad="accent: #a855f7; snapRadius: 1.45"></a-entity>
+      <a-entity position="${aPt(-22.0, 10.6, 0.02)}" teleport-pad="accent: #06b6d4; snapRadius: 1.45"></a-entity>
+      <a-entity position="${aPt(22.0, 10.6, 0.02)}" teleport-pad="accent: #f59e0b; snapRadius: 1.45"></a-entity>
+    `;
+  }
+
+  // 5. VOLCANIC BASALT CAVERN: DRAGON'S CAVE (84m x 84m x 24m)
   const dragonHoardY = getHolodeckHeight('dragon_cave', 0, -17);
   const stoneThroneY = getHolodeckHeight('dragon_cave', 8.5, -4.5);
   const castlePortalY = getHolodeckHeight('dragon_cave', -22, 20);
@@ -1154,8 +1388,9 @@ export function buildHolodeckRoom(program: HolodeckProgramId = getActiveHolodeck
     <a-entity position="22 ${forestPortalY.toFixed(2)} 20" rotation="0 -35 0"
       holo-realm-portal="target: forest; from: dragon_cave; title: MAGIC FOREST; subtitle: Step toward the Tree of Light & fairies; accent: #34d399"></a-entity>
 
-    <!-- Always-Accessible Holodeck Program Terminal & Ship Corridor Exit Arch -->
-    <a-entity position="0 ${controlY.toFixed(2)} 28.5" rotation="0 180 0">
+    <!-- Star Trek Auto-Fading Holodeck Computer Arch & Ship Exit (Summonable/Dismissable via Context Command!) -->
+    <a-entity id="holodeckArchGroup" position="0 ${controlY.toFixed(2)} 28.5" rotation="0 180 0"
+      holodeck-arch-controller="autoHideSec: 22">
       <a-entity position="-1.55 0 0" holodeck-terminal="activeProgram: dragon_cave"></a-entity>
       <a-entity position="1.55 0 0" bulkhead-portal="target: corridor; from: holodeck; accent: #60a5fa"></a-entity>
     </a-entity>
@@ -1171,26 +1406,40 @@ export function buildHolodeckRoom(program: HolodeckProgramId = getActiveHolodeck
 }
 
 export function buildRoomContentMarkup(roomId: RoomId, holodeckProgram?: HolodeckProgramId): string {
+  let body = '';
   switch (roomId) {
     case 'bridge':
-      return buildBridgeRoom();
+      body = buildBridgeRoom();
+      break;
     case 'corridor':
-      return buildCorridorRoom();
+      body = buildCorridorRoom();
+      break;
     case 'hydroponics':
-      return buildHydroponicsRoom();
+      body = buildHydroponicsRoom();
+      break;
     case 'holodeck':
-      return buildHolodeckRoom(holodeckProgram || getActiveHolodeckProgram());
+      body = buildHolodeckRoom(holodeckProgram || getActiveHolodeckProgram());
+      break;
     case 'observatory':
-      return buildObservatoryRoom();
+      body = buildObservatoryRoom();
+      break;
     case 'lounge':
-      return buildLoungeRoom();
+      body = buildLoungeRoom();
+      break;
     case 'cryobay':
-      return buildCryobayRoom();
+      body = buildCryobayRoom();
+      break;
     case 'airlock':
-      return buildAirlockRoom();
+      body = buildAirlockRoom();
+      break;
     case 'engineering':
-      return buildEngineeringRoom();
+      body = buildEngineeringRoom();
+      break;
   }
+  return `${body}
+    <!-- Dynamic Autonomous & Following Ship Crew Host -->
+    <a-entity id="dynamicCrewHost" room-crew-manager="roomId: ${roomId}"></a-entity>
+  `;
 }
 
 export function buildPersistentSceneMarkup(initialRoom: RoomId, spawn: SpawnPoint): string {
@@ -1209,6 +1458,7 @@ export function buildPersistentSceneMarkup(initialRoom: RoomId, spawn: SpawnPoin
       webxr="referenceSpaceType: local-floor; optionalFeatures: local-floor, bounded-floor"
       ship-environment="fogColor: ${fog.color}; fogDensity: ${fog.density}; exposure: 1.15">
       ${buildRigMarkup(initialRoom, spawn)}
+      <a-entity id="contextCommandMenu" context-command-menu></a-entity>
       <a-entity id="roomContent">
         ${buildRoomContentMarkup(initialRoom)}
       </a-entity>

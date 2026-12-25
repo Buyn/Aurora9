@@ -1357,9 +1357,10 @@ export function createDirectionalCrewTextures(
   name: string,
   role: string,
   accentHex: string,
-  holoTint?: string
+  holoTint?: string,
+  bodyArtStyle?: 'uv-tribal' | 'botanical-neon'
 ): any[] {
-  const cacheKey = `photo_crew4_${photoUrl}_${name}_${holoTint || 'std'}`;
+  const cacheKey = `photo_crew4_${photoUrl}_${name}_${holoTint || 'std'}_${bodyArtStyle || 'none'}`;
   if (textureCache.has(cacheKey)) return textureCache.get(cacheKey);
 
   const W = 512;
@@ -1507,6 +1508,57 @@ export function createDirectionalCrewTextures(
         const dx = Math.round((W - drawW) / 2);
         const dy = Math.round(690 - drawH);
         ctx.drawImage(tmp, minX, minY, bw, bh, dx, dy, drawW, drawH);
+
+        // Optional vibrant UV Festival Body-Art overlay painted cleanly inside the body silhouette (below face!)
+        if (bodyArtStyle) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'source-atop';
+          const bodyTop = dy + drawH * 0.175;
+          const bodyBot = dy + drawH * 0.94;
+          const cx = dx + drawW * 0.5;
+          const palette =
+            bodyArtStyle === 'uv-tribal'
+              ? ['#a855f7', '#ec4899', '#facc15', '#38bdf8']
+              : ['#10b981', '#06b6d4', '#fb7185', '#fde047'];
+
+          // Radiant gradient body-paint base sheen across torso & limbs (keeps face/hair untouched!)
+          const bodyGrad = ctx.createLinearGradient(cx - drawW * 0.35, bodyTop, cx + drawW * 0.35, bodyBot);
+          bodyGrad.addColorStop(0.0, `${palette[0]}99`);
+          bodyGrad.addColorStop(0.32, `${palette[1]}a8`);
+          bodyGrad.addColorStop(0.65, `${palette[3]}99`);
+          bodyGrad.addColorStop(1.0, `${palette[2]}99`);
+          ctx.fillStyle = bodyGrad;
+          ctx.fillRect(dx, bodyTop, drawW, bodyBot - bodyTop);
+
+          // Flowing neon wave swirls, tropical petals & gold tribal filigree across body
+          for (let row = 0; row < 11; row++) {
+            const ry = bodyTop + (row / 10.5) * (bodyBot - bodyTop);
+            ctx.strokeStyle = palette[(row + v) % palette.length];
+            ctx.lineWidth = row % 2 === 0 ? 7 : 4.5;
+            ctx.beginPath();
+            for (let sxPos = -drawW * 0.45; sxPos <= drawW * 0.45; sxPos += 10) {
+              const waveY = ry + Math.sin(sxPos * 0.065 + row * 1.1 + v * 0.8) * 14;
+              if (sxPos === -drawW * 0.45) ctx.moveTo(cx + sxPos, waveY);
+              else ctx.lineTo(cx + sxPos, waveY);
+            }
+            ctx.stroke();
+
+            // Glowing tropical floral / sunburst accents
+            const fx = cx + Math.sin(row * 1.9 + v * 1.4) * (drawW * 0.2);
+            ctx.fillStyle = palette[(row + 2) % palette.length];
+            for (let p = 0; p < 5; p++) {
+              const pa = (p / 5) * Math.PI * 2 + row * 0.4;
+              ctx.beginPath();
+              ctx.ellipse(fx + Math.cos(pa) * 11, ry + Math.sin(pa) * 11, 8, 4.5, pa, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(fx, ry, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
       } else {
         ctx.drawImage(tmp, 0, 0, W, 690);
       }
@@ -1757,9 +1809,60 @@ export function getCastleStoneTexture(repeatX = 4, repeatY = 4) {
 }
 
 /**
- * Panoramic equirectangular sky dome texture for Holodeck Fantasy Realms.
+ * Warm golden tropical beach sand texture with subtle wind/wave ripples.
  */
-export function getFantasySkyTexture(mode: 'castle' | 'forest' | 'cavern') {
+export function getBeachSandTexture(repeatX = 16, repeatY = 16) {
+  const key = `beach_sand_${repeatX}_${repeatY}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#e7d09c';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle sun-baked sand ripples
+  for (let y = 0; y < 512; y += 16) {
+    ctx.strokeStyle = y % 32 === 0 ? 'rgba(255, 250, 232, 0.24)' : 'rgba(180, 146, 86, 0.16)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (let x = 0; x <= 512; x += 32) {
+      const wy = y + Math.sin((x / 512) * Math.PI * 4 + y * 0.08) * 3.5;
+      if (x === 0) ctx.moveTo(x, wy);
+      else ctx.lineTo(x, wy);
+    }
+    ctx.stroke();
+  }
+
+  let seed = 6217;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let i = 0; i < 2400; i++) {
+    const pick = rand();
+    ctx.fillStyle =
+      pick < 0.35
+        ? 'rgba(255, 251, 235, 0.28)'
+        : pick < 0.75
+          ? 'rgba(180, 142, 82, 0.2)'
+          : 'rgba(244, 212, 152, 0.24)';
+    ctx.fillRect(rand() * 512, rand() * 512, 2.2, 2.2);
+  }
+
+  const tex = finalizeTexture(canvas, { repeatX, repeatY, isColor: true });
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Panoramic equirectangular sky dome texture for Holodeck Simulation Worlds.
+ */
+export function getFantasySkyTexture(
+  mode: 'castle' | 'forest' | 'cavern' | 'beach' | 'beach-sunset' | 'beach-bodyart'
+) {
   const key = `fantasy_sky_${mode}`;
   if (textureCache.has(key)) return textureCache.get(key);
 
@@ -1768,7 +1871,140 @@ export function getFantasySkyTexture(mode: 'castle' | 'forest' | 'cavern') {
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
 
-  if (mode === 'castle') {
+  if (mode === 'beach') {
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0.0, '#0284c7');
+    grad.addColorStop(0.28, '#38bdf8');
+    grad.addColorStop(0.5, '#bae6fd');
+    grad.addColorStop(0.62, '#e0f2fe');
+    grad.addColorStop(0.67, '#06b6d4');
+    grad.addColorStop(0.84, '#0891b2');
+    grad.addColorStop(1.0, '#0e7490');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 512);
+
+    // Radiant tropical midday sun over the turquoise ocean
+    const sunGrad = ctx.createRadialGradient(512, 165, 10, 512, 165, 130);
+    sunGrad.addColorStop(0, 'rgba(255, 255, 245, 1)');
+    sunGrad.addColorStop(0.28, 'rgba(254, 249, 195, 0.85)');
+    sunGrad.addColorStop(0.6, 'rgba(254, 240, 138, 0.32)');
+    sunGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(360, 25, 304, 280);
+
+    // Bright fluffy tropical cumulus clouds
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    for (let i = 0; i < 28; i++) {
+      const cx = (i * 89 + 40) % 1024;
+      const cy = 105 + (i % 5) * 32;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 56 + (i % 3) * 22, 15 + (i % 2) * 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Distant lush tropical island silhouettes on horizon
+    ctx.fillStyle = '#0d9488';
+    const islands = [
+      { x: 180, w: 120, h: 24 },
+      { x: 760, w: 145, h: 30 },
+    ];
+    islands.forEach((isl) => {
+      ctx.beginPath();
+      ctx.moveTo(isl.x - isl.w / 2, 336);
+      ctx.quadraticCurveTo(isl.x, 336 - isl.h * 2, isl.x + isl.w / 2, 336);
+      ctx.closePath();
+      ctx.fill();
+    });
+  } else if (mode === 'beach-sunset') {
+    // Golden-Hour Solstice Cove Sky (amber, rose-coral, and warm sunset horizon over turquoise sea)
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0.0, '#1e3a8a');
+    grad.addColorStop(0.22, '#6366f1');
+    grad.addColorStop(0.42, '#f472b6');
+    grad.addColorStop(0.56, '#fb923c');
+    grad.addColorStop(0.65, '#fde68a');
+    grad.addColorStop(0.7, '#d97706');
+    grad.addColorStop(0.84, '#0f766e');
+    grad.addColorStop(1.0, '#134e4a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 512);
+
+    // Glowing low golden sunset orb
+    const sunGrad = ctx.createRadialGradient(512, 290, 12, 512, 290, 155);
+    sunGrad.addColorStop(0, 'rgba(255, 251, 235, 1)');
+    sunGrad.addColorStop(0.24, 'rgba(254, 215, 170, 0.92)');
+    sunGrad.addColorStop(0.55, 'rgba(251, 146, 60, 0.42)');
+    sunGrad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(340, 120, 344, 320);
+
+    // Warm rose-gold sunset cloud bands
+    ctx.fillStyle = 'rgba(255, 237, 213, 0.54)';
+    for (let i = 0; i < 26; i++) {
+      const cx = (i * 93 + 50) % 1024;
+      const cy = 128 + (i % 5) * 32;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 68 + (i % 3) * 24, 13 + (i % 2) * 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Silhouette of distant tropical volcanic islets
+    ctx.fillStyle = '#4c1d95';
+    [
+      { x: 220, w: 145, h: 28 },
+      { x: 800, w: 160, h: 34 },
+    ].forEach((isl) => {
+      ctx.beginPath();
+      ctx.moveTo(isl.x - isl.w / 2, 336);
+      ctx.quadraticCurveTo(isl.x, 336 - isl.h * 2, isl.x + isl.w / 2, 336);
+      ctx.closePath();
+      ctx.fill();
+    });
+  } else if (mode === 'beach-bodyart') {
+    // Vibrant Tropical Festival Dusk Sky (violet, electric magenta, aurora cyan & twinkling stars)
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0.0, '#0f0724');
+    grad.addColorStop(0.24, '#2e1065');
+    grad.addColorStop(0.46, '#831843');
+    grad.addColorStop(0.6, '#db2777');
+    grad.addColorStop(0.68, '#06b6d4');
+    grad.addColorStop(0.84, '#0e7490');
+    grad.addColorStop(1.0, '#164e63');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 512);
+
+    // Twinkling twilight tropical stars in upper canopy
+    for (let i = 0; i < 140; i++) {
+      const sx = (i * 173 + 29) % 1024;
+      const sy = (i * 67 + 15) % 210;
+      const r = i % 5 === 0 ? 2.1 : 1.1;
+      ctx.fillStyle = i % 3 === 0 ? '#67e8f9' : i % 3 === 1 ? '#f9a8d4' : '#ffffff';
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Neon magenta-coral dusk glow at horizon
+    const glow = ctx.createRadialGradient(512, 310, 10, 512, 310, 210);
+    glow.addColorStop(0, 'rgba(244, 114, 182, 0.85)');
+    glow.addColorStop(0.45, 'rgba(168, 85, 247, 0.36)');
+    glow.addColorStop(1, 'rgba(168, 85, 247, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(280, 90, 464, 340);
+
+    // Silhouetted distant festival islands
+    ctx.fillStyle = '#1e1b4b';
+    [
+      { x: 190, w: 135, h: 28 },
+      { x: 790, w: 150, h: 32 },
+    ].forEach((isl) => {
+      ctx.beginPath();
+      ctx.moveTo(isl.x - isl.w / 2, 336);
+      ctx.quadraticCurveTo(isl.x, 336 - isl.h * 2, isl.x + isl.w / 2, 336);
+      ctx.closePath();
+      ctx.fill();
+    });
+  } else if (mode === 'castle') {
     const grad = ctx.createLinearGradient(0, 0, 0, 512);
     grad.addColorStop(0.0, '#1d4ed8');
     grad.addColorStop(0.32, '#3b82f6');
@@ -1951,7 +2187,7 @@ export function createHolodeckHeaderTexture(activeTitle: string, accentHex: stri
 }
 
 /**
- * Renders an ornate Cyrillic fantasy archway signboard for inter-realm portals.
+ * Renders an ornate fantasy archway signboard for inter-realm portals.
  */
 export function createPortalBannerTexture(title: string, subtitle: string, accentHex: string) {
   const key = `portal_banner_${title}_${subtitle}_${accentHex}`;
@@ -1984,5 +2220,198 @@ export function createPortalBannerTexture(title: string, subtitle: string, accen
   return tex;
 }
 
+/**
+ * Renders the 3D Context Command Menu header plaque (Quest VR & Desktop).
+ */
+export function createContextMenuHeaderTexture(
+  title: string,
+  subtitle: string,
+  accentHex: string
+) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 840;
+  canvas.height = 176;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 840, 176);
 
+  ctx.fillStyle = 'rgba(7, 13, 26, 0.96)';
+  drawRoundedPath(ctx, 8, 8, 824, 160, 22);
+  ctx.fill();
 
+  ctx.strokeStyle = accentHex;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+
+  ctx.fillStyle = accentHex;
+  ctx.fillRect(32, 30, 96, 8);
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 24px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('CONTEXT COMMANDS', 146, 35);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 42px "Chakra Petch", "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(title, 34, 90);
+
+  ctx.fillStyle = accentHex;
+  ctx.font = '500 24px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(subtitle, 34, 138);
+
+  return finalizeTexture(canvas, { clamp: true, isColor: true });
+}
+
+/**
+ * Renders a single clickable 3D Context Command Menu button.
+ */
+export function createContextMenuItemTexture(
+  label: string,
+  sublabel: string,
+  accentHex: string,
+  hovered = false,
+  isClose = false
+) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 840;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 840, 128);
+
+  ctx.fillStyle = hovered
+    ? isClose
+      ? 'rgba(51, 65, 85, 0.96)'
+      : 'rgba(18, 38, 64, 0.98)'
+    : 'rgba(9, 15, 28, 0.94)';
+  drawRoundedPath(ctx, 8, 8, 824, 112, 18);
+  ctx.fill();
+
+  ctx.strokeStyle = hovered ? '#ffffff' : isClose ? '#64748b' : accentHex;
+  ctx.lineWidth = hovered ? 5.5 : 3.5;
+  ctx.stroke();
+
+  if (!isClose) {
+    ctx.fillStyle = accentHex;
+    drawRoundedPath(ctx, 22, 24, 14, 80, 6);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = isClose ? '#cbd5e1' : hovered ? '#ffffff' : '#f1f5f9';
+  ctx.font = '700 32px "Chakra Petch", "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(isClose ? `✕  ${label}` : label, isClose ? 40 : 54, sublabel ? 48 : 66);
+
+  if (sublabel) {
+    ctx.fillStyle = hovered ? '#e2e8f0' : '#94a3b8';
+    ctx.font = '500 22px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText(sublabel, 54, 88);
+  }
+
+  return finalizeTexture(canvas, { clamp: true, isColor: true });
+}
+
+export interface CrewLocatorRow {
+  name: string;
+  role: string;
+  accent: string;
+  location: string;
+  status: string;
+  modeTag: string;
+}
+
+/**
+ * Renders a crisp, high-legibility 3D VR Holographic Crew Locator Board listing all 6 ship crew members.
+ */
+export function createCrewLocatorBoardTexture(rows: CrewLocatorRow[]) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 768;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 1024, 768);
+
+  // Outer translucent dark glass panel
+  ctx.fillStyle = 'rgba(6, 12, 24, 0.96)';
+  drawRoundedPath(ctx, 10, 10, 1004, 748, 28);
+  ctx.fill();
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+
+  // Header bar
+  ctx.fillStyle = 'rgba(14, 165, 233, 0.14)';
+  drawRoundedPath(ctx, 22, 22, 980, 96, 18);
+  ctx.fill();
+
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(44, 48, 12, 46);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 38px "Chakra Petch", "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('AURORA-9  ·  LIVE CREW LOCATOR', 74, 62);
+
+  ctx.fillStyle = '#7dd3fc';
+  ctx.font = '500 21px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText('Real-time shipboard transponder positions across all 9 compartments', 74, 96);
+
+  // 6 Crew Member Rows
+  const startY = 136;
+  const rowH = 96;
+  const gap = 8;
+
+  rows.slice(0, 6).forEach((row, idx) => {
+    const y = startY + idx * (rowH + gap);
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    drawRoundedPath(ctx, 28, y, 968, rowH, 16);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(71, 85, 105, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Left crew accent indicator bar
+    ctx.fillStyle = row.accent;
+    drawRoundedPath(ctx, 40, y + 14, 10, rowH - 28, 5);
+    ctx.fill();
+
+    // Name & Role
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 28px "Chakra Petch", "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(row.name, 68, y + 34);
+
+    const nameW = ctx.measureText(row.name).width;
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '500 21px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText(`·  ${row.role}`, 78 + nameW, y + 35);
+
+    // Live activity / social status
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '500 21px "Plus Jakarta Sans", system-ui, sans-serif';
+    const clippedStatus = row.status.length > 56 ? `${row.status.slice(0, 55)}…` : row.status;
+    ctx.fillText(clippedStatus, 68, y + 70);
+
+    // Right Compartment Badge
+    const badgeW = 224;
+    const badgeX = 976 - badgeW;
+    ctx.fillStyle = 'rgba(8, 15, 30, 0.96)';
+    drawRoundedPath(ctx, badgeX, y + 16, badgeW, 64, 12);
+    ctx.fill();
+    ctx.strokeStyle = row.accent;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 23px "Chakra Petch", "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(row.location.toUpperCase(), badgeX + badgeW / 2, y + 39);
+
+    ctx.fillStyle = row.accent;
+    ctx.font = '600 16px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText(row.modeTag.toUpperCase(), badgeX + badgeW / 2, y + 64);
+  });
+
+  return finalizeTexture(canvas, { clamp: true, isColor: true });
+}

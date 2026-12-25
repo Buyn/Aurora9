@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
+  Command,
   Glasses,
   HelpCircle,
   Map as MapIcon,
@@ -25,11 +26,14 @@ import {
   getArrivalContext,
   getHolodeckSpawn,
   getRoomIdFromPathname,
+  isFantasyProgram,
+  isTropicalProgram,
   markRoomVisited,
   setActiveHolodeckProgram,
   type HolodeckProgramId,
   type RoomId,
 } from './ship/rooms';
+import { crewSim } from './ship/crewSim';
 import { DeckMapModal } from './components/DeckMapModal';
 import { ControlsModal } from './components/ControlsModal';
 
@@ -86,14 +90,15 @@ export default function App({ roomId: initialRoomId }: AppProps) {
         setHolodeckProgram(targetProgram);
 
         const progDef = HOLODECK_PROGRAMS[targetProgram];
+        const spawn = getHolodeckSpawn(targetProgram, prevProg);
+        const [sx, sy, sz] = spawn.position;
+        crewSim.onPlayerEnterHolodeckProgram(targetProgram, sx, sz);
 
         if (sceneEl && contentEl && rigEl) {
           // 2. Swap entire Holodeck 3D simulation world in place inside live WebXR <a-scene>
           contentEl.innerHTML = buildHolodeckRoom(targetProgram);
 
           // 3. Place VR rig at the exact arrival terrain elevation & orientation for this realm
-          const spawn = getHolodeckSpawn(targetProgram, prevProg);
-          const [sx, sy, sz] = spawn.position;
           rigEl.object3D.position.set(sx, sy, sz);
           rigEl.object3D.rotation.set(0, (spawn.rotationY * Math.PI) / 180, 0);
           rigEl.setAttribute('quest-teleport', { roomId: 'holodeck' });
@@ -168,6 +173,12 @@ export default function App({ roomId: initialRoomId }: AppProps) {
           setHolodeckProgram('grid');
         }
 
+        const targetRoom = ROOMS[targetId];
+        const spawn = targetRoom.spawnFrom[fromId] || targetRoom.defaultSpawn;
+        const [sx, sy, sz] = spawn.position;
+        // Move any escorting crew member seamlessly into the newly entered compartment & persist to localStorage
+        crewSim.onPlayerEnterRoom(targetId, sx, sz);
+
         if (sceneEl && contentEl && rigEl) {
           // 2. Swap room 3D content inside the live WebXR <a-scene> (never destroys XRSession!)
           contentEl.innerHTML = buildRoomContentMarkup(
@@ -176,9 +187,6 @@ export default function App({ roomId: initialRoomId }: AppProps) {
           );
 
           // 3. Position VR rig at the exact entrance doorway matching where the user came from
-          const targetRoom = ROOMS[targetId];
-          const spawn = targetRoom.spawnFrom[fromId] || targetRoom.defaultSpawn;
-          const [sx, sy, sz] = spawn.position;
           rigEl.object3D.position.set(sx, sy, sz);
           rigEl.object3D.rotation.set(0, (spawn.rotationY * Math.PI) / 180, 0);
           rigEl.setAttribute('quest-teleport', { roomId: targetId });
@@ -246,6 +254,9 @@ export default function App({ roomId: initialRoomId }: AppProps) {
     setVisitedRooms(markRoomVisited(initialRoomId));
 
     const arrival = getArrivalContext(initialRoomId);
+    crewSim.start(initialRoomId);
+    crewSim.onPlayerEnterRoom(initialRoomId, arrival.spawn.position[0], arrival.spawn.position[2]);
+
     const mountEl = sceneMountRef.current;
     if (!mountEl) return;
 
@@ -327,9 +338,25 @@ export default function App({ roomId: initialRoomId }: AppProps) {
         setDockOpen((prev) => !prev);
       } else if (e.code === 'KeyM') {
         setMapOpen((prev) => !prev);
+      } else if (e.code === 'KeyC') {
+        window.dispatchEvent(new CustomEvent('ship-toggle-context-menu'));
       } else if (e.code === 'Escape') {
         setMapOpen(false);
         setControlsOpen(false);
+      }
+    };
+
+    const onContextMenu = (e: MouseEvent) => {
+      if (e.target instanceof HTMLCanvasElement) {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('ship-toggle-context-menu'));
+      }
+    };
+
+    const onShipNotice = (e: Event) => {
+      const msg = (e as CustomEvent).detail?.message;
+      if (typeof msg === 'string' && msg.trim()) {
+        setNotice(msg);
       }
     };
 
@@ -345,6 +372,9 @@ export default function App({ roomId: initialRoomId }: AppProps) {
     const onGotoCastle = () => switchHolodeckProgram('castle');
     const onGotoForest = () => switchHolodeckProgram('forest');
     const onGotoCave = () => switchHolodeckProgram('dragon_cave');
+    const onGotoBeach = () => switchHolodeckProgram('beach');
+    const onGotoSanctuary = () => switchHolodeckProgram('beach_sanctuary');
+    const onGotoBodyArt = () => switchHolodeckProgram('beach_bodyart');
     const onGotoGrid = () => switchHolodeckProgram('grid');
 
     window.addEventListener('ship-navigate', onShipNavigate);
@@ -352,20 +382,30 @@ export default function App({ roomId: initialRoomId }: AppProps) {
     window.addEventListener('holo-goto-castle', onGotoCastle);
     window.addEventListener('holo-goto-forest', onGotoForest);
     window.addEventListener('holo-goto-dragon_cave', onGotoCave);
+    window.addEventListener('holo-goto-beach', onGotoBeach);
+    window.addEventListener('holo-goto-beach_sanctuary', onGotoSanctuary);
+    window.addEventListener('holo-goto-beach_bodyart', onGotoBodyArt);
     window.addEventListener('holo-goto-grid', onGotoGrid);
     window.addEventListener('ship-door-too-far', onDoorTooFar);
+    window.addEventListener('ship-notice', onShipNotice);
     window.addEventListener('popstate', onPopState);
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('contextmenu', onContextMenu);
     return () => {
       window.removeEventListener('ship-navigate', onShipNavigate);
       window.removeEventListener('ship-holodeck-program', onHolodeckProgram);
       window.removeEventListener('holo-goto-castle', onGotoCastle);
       window.removeEventListener('holo-goto-forest', onGotoForest);
       window.removeEventListener('holo-goto-dragon_cave', onGotoCave);
+      window.removeEventListener('holo-goto-beach', onGotoBeach);
+      window.removeEventListener('holo-goto-beach_sanctuary', onGotoSanctuary);
+      window.removeEventListener('holo-goto-beach_bodyart', onGotoBodyArt);
       window.removeEventListener('holo-goto-grid', onGotoGrid);
       window.removeEventListener('ship-door-too-far', onDoorTooFar);
+      window.removeEventListener('ship-notice', onShipNotice);
       window.removeEventListener('popstate', onPopState);
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('contextmenu', onContextMenu);
     };
   }, [swapRoomInSession, switchHolodeckProgram]);
 
@@ -437,7 +477,11 @@ export default function App({ roomId: initialRoomId }: AppProps) {
               <span aria-hidden="true">·</span>
               <span>
                 {activeRoomId === 'holodeck'
-                  ? `Holodeck · ${HOLODECK_PROGRAMS[holodeckProgram].title}`
+                  ? holodeckProgram === 'grid'
+                    ? 'Holodeck · Standby'
+                    : isTropicalProgram(holodeckProgram)
+                      ? 'Holodeck · Tropical Realm'
+                      : 'Holodeck · Fantasy Realm'
                   : room.deck}
               </span>
             </div>
@@ -462,37 +506,104 @@ export default function App({ roomId: initialRoomId }: AppProps) {
           </header>
 
           {activeRoomId === 'holodeck' && (
-            <div
-              role="group"
-              aria-label="Holodeck Simulation Programs"
-              className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-700/65 bg-[#080d18]/92 p-1.5"
-            >
-              {(['grid', 'castle', 'forest', 'dragon_cave'] as HolodeckProgramId[]).map((progId) => {
-                const prog = HOLODECK_PROGRAMS[progId];
-                const isSelected = holodeckProgram === progId;
-                return (
-                  <button
-                    key={progId}
-                    type="button"
-                    onClick={() => {
-                      shipAudio.unlockIfEnabled();
-                      shipAudio.playMagicPortal();
-                      switchHolodeckProgram(progId, holodeckProgram);
-                    }}
-                    className={`flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-amber-400 ${
-                      isSelected
-                        ? 'bg-slate-800 text-white ring-1 ring-slate-600'
-                        : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-                    }`}
-                  >
-                    <span
-                      className="inline-block h-2 w-2 shrink-0 rounded-xs"
-                      style={{ backgroundColor: prog.accentHex }}
-                    />
-                    <span>{prog.shortTitle}</span>
-                  </button>
-                );
-              })}
+            <div className="flex flex-col gap-1.5">
+              <div
+                role="group"
+                aria-label="Holodeck Simulation Programs"
+                className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-700/65 bg-[#080d18]/92 p-1.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (holodeckProgram === 'grid') return;
+                    shipAudio.unlockIfEnabled();
+                    shipAudio.playMagicPortal();
+                    switchHolodeckProgram('grid', holodeckProgram);
+                  }}
+                  className={`flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                    holodeckProgram === 'grid'
+                      ? 'bg-slate-800 text-white ring-1 ring-slate-600'
+                      : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                  }`}
+                >
+                  <span className="inline-block h-2 w-2 shrink-0 rounded-xs bg-[#facc15]" />
+                  <span>Hologrid</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isFantasyProgram(holodeckProgram)) return;
+                    shipAudio.unlockIfEnabled();
+                    shipAudio.playMagicPortal();
+                    switchHolodeckProgram('castle', holodeckProgram);
+                  }}
+                  className={`flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                    isFantasyProgram(holodeckProgram)
+                      ? 'bg-slate-800 text-white ring-1 ring-slate-600'
+                      : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                  }`}
+                >
+                  <span className="inline-block h-2 w-2 shrink-0 rounded-xs bg-[#f59e0b]" />
+                  <span>Fantasy Realm</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isTropicalProgram(holodeckProgram)) return;
+                    shipAudio.unlockIfEnabled();
+                    shipAudio.playMagicPortal();
+                    switchHolodeckProgram('beach', holodeckProgram);
+                  }}
+                  className={`flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400 ${
+                    isTropicalProgram(holodeckProgram)
+                      ? 'bg-slate-800 text-white ring-1 ring-slate-600'
+                      : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                  }`}
+                >
+                  <span className="inline-block h-2 w-2 shrink-0 rounded-xs bg-[#06b6d4]" />
+                  <span>Tropical Realm</span>
+                </button>
+              </div>
+
+              {isTropicalProgram(holodeckProgram) && (
+                <div
+                  role="group"
+                  aria-label="Tropical Realm Coves"
+                  className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-700/55 bg-[#080d18]/88 p-1"
+                >
+                  {(
+                    [
+                      { id: 'beach', label: 'Sunny Cove', col: '#06b6d4' },
+                      { id: 'beach_sanctuary', label: 'Solstice Sanctuary', col: '#f59e0b' },
+                      { id: 'beach_bodyart', label: 'Painted Sands (Body-Art)', col: '#ec4899' },
+                    ] as const
+                  ).map((cove) => (
+                    <button
+                      key={cove.id}
+                      type="button"
+                      onClick={() => {
+                        if (holodeckProgram === cove.id) return;
+                        shipAudio.unlockIfEnabled();
+                        shipAudio.playMagicPortal();
+                        switchHolodeckProgram(cove.id, holodeckProgram);
+                      }}
+                      className={`flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap transition-colors ${
+                        holodeckProgram === cove.id
+                          ? 'bg-slate-800 text-white ring-1 ring-slate-600'
+                          : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                      }`}
+                    >
+                      <span
+                        className="inline-block h-2 w-2 shrink-0 rounded-xs"
+                        style={{ backgroundColor: cove.col }}
+                      />
+                      <span>{cove.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -574,6 +685,16 @@ export default function App({ roomId: initialRoomId }: AppProps) {
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5 border-t border-slate-800 pt-2 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-3">
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('ship-toggle-context-menu'))}
+                title="Context Commands (C or Right-Click)"
+                className="flex h-10 items-center gap-1.5 rounded-lg border border-amber-500/50 bg-amber-500/12 px-3 text-xs font-medium whitespace-nowrap text-amber-200 transition-colors hover:bg-amber-500/22 hover:text-white focus-visible:outline-2 focus-visible:outline-amber-400"
+              >
+                <Command className="h-3.5 w-3.5" />
+                <span>Commands</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setMapOpen(true)}
@@ -660,7 +781,15 @@ export default function App({ roomId: initialRoomId }: AppProps) {
           {!transitionTarget && holoTransitionTarget && (
             <div className="text-center">
               <p className="text-xs font-medium tracking-wider text-amber-300/80">
-                Loading Holodeck Program
+                {holoTransitionTarget === 'grid'
+                  ? 'Ending Holodeck Program'
+                  : isTropicalProgram(holoTransitionTarget)
+                    ? isTropicalProgram(holodeckProgram)
+                      ? 'Entering Coastal Cove Portal'
+                      : 'Loading Holodeck Program · Tropical Realm'
+                    : isFantasyProgram(holodeckProgram)
+                      ? 'Entering Realm Portal'
+                      : 'Loading Holodeck Program · Fantasy Realm'}
               </p>
               <p className="font-display mt-1.5 text-2xl font-bold text-white">
                 {HOLODECK_PROGRAMS[holoTransitionTarget].title}

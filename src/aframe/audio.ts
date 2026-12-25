@@ -1,4 +1,4 @@
-import type { RoomId } from '../ship/rooms';
+import type { HolodeckProgramId, RoomId } from '../ship/rooms';
 
 const AUDIO_STORAGE_KEY = 'aurora9_audio_enabled_v1';
 
@@ -8,8 +8,14 @@ class ShipAudioEngine {
   private droneOsc1: OscillatorNode | null = null;
   private droneOsc2: OscillatorNode | null = null;
   private droneGain: GainNode | null = null;
+  private holoNoiseSource: AudioBufferSourceNode | null = null;
+  private holoFilter: BiquadFilterNode | null = null;
+  private holoAmbientGain: GainNode | null = null;
+  private holoWaveLfo: OscillatorNode | null = null;
+  private holoWaveLfoGain: GainNode | null = null;
   private enabled: boolean = false;
   private currentRoom: RoomId = 'bridge';
+  private currentHolodeckProgram: HolodeckProgramId = 'grid';
 
   constructor() {
     try {
@@ -41,6 +47,7 @@ class ShipAudioEngine {
       this.masterGain.gain.value = this.enabled ? 0.28 : 0.0;
       this.masterGain.connect(this.ctx.destination);
       this.startAmbientDrone();
+      this.startHolodeckAmbient();
     }
     if (this.ctx.state === 'suspended' && this.enabled) {
       this.ctx.resume().catch(() => {});
@@ -55,7 +62,7 @@ class ShipAudioEngine {
     filter.frequency.value = 180;
 
     this.droneGain = this.ctx.createGain();
-    this.droneGain.gain.value = 0.24;
+    this.droneGain.gain.value = 0.0;
 
     this.droneOsc1 = this.ctx.createOscillator();
     this.droneOsc2 = this.ctx.createOscillator();
@@ -67,19 +74,91 @@ class ShipAudioEngine {
     filter.connect(this.droneGain);
     this.droneGain.connect(this.masterGain);
 
-    this.updateAmbientProfile(this.currentRoom);
     this.droneOsc1.start();
     this.droneOsc2.start();
+    this.updateAmbientProfile(this.currentRoom);
+  }
+
+  private startHolodeckAmbient() {
+    if (!this.ctx || !this.masterGain || this.holoNoiseSource) return;
+
+    // 4-second seamless pink-ish noise buffer for ocean surf, breeze, or volcanic rumble
+    const sampleRate = this.ctx.sampleRate;
+    const len = sampleRate * 4;
+    const buffer = this.ctx.createBuffer(1, len, sampleRate);
+    const data = buffer.getChannelData(0);
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.95 * b2 + white * 0.048;
+      data[i] = (b0 + b1 + b2 + white * 0.04) * 0.45;
+    }
+
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 420;
+    filter.Q.value = 0.7;
+
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0.0;
+
+    // Gentle LFO for rhythmic ocean wave swells on the beach
+    const lfo = this.ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 0.14;
+    const lfoGain = this.ctx.createGain();
+    lfoGain.gain.value = 0.0;
+    lfo.connect(lfoGain);
+    lfoGain.connect(filter.frequency);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+
+    noise.start();
+    lfo.start();
+
+    this.holoNoiseSource = noise;
+    this.holoFilter = filter;
+    this.holoAmbientGain = gain;
+    this.holoWaveLfo = lfo;
+    this.holoWaveLfoGain = lfoGain;
+
+    this.updateAmbientProfile(this.currentRoom);
   }
 
   private updateAmbientProfile(roomId: RoomId) {
     if (!this.ctx || !this.droneOsc1 || !this.droneOsc2 || !this.droneGain) return;
     const now = this.ctx.currentTime;
+
+    // Inside the Holodeck, completely silence the spaceship's engine hum!
+    if (roomId === 'holodeck') {
+      this.droneGain.gain.setTargetAtTime(0.0, now, 0.2);
+      this.applyHolodeckSoundscape(this.currentHolodeckProgram);
+      return;
+    }
+
+    // Outside Holodeck: silence holodeck soundscape and play compartment hum
+    if (this.holoAmbientGain) {
+      this.holoAmbientGain.gain.setTargetAtTime(0.0, now, 0.25);
+    }
+    if (this.holoWaveLfoGain) {
+      this.holoWaveLfoGain.gain.setTargetAtTime(0.0, now, 0.25);
+    }
+
     const profiles: Record<RoomId, { f1: number; f2: number; level: number }> = {
       bridge: { f1: 54, f2: 81.2, level: 0.22 },
       corridor: { f1: 48, f2: 72.5, level: 0.2 },
       hydroponics: { f1: 46, f2: 118.0, level: 0.14 },
-      holodeck: { f1: 60, f2: 120.4, level: 0.16 },
+      holodeck: { f1: 60, f2: 120.4, level: 0.0 },
       observatory: { f1: 44, f2: 110.0, level: 0.14 },
       lounge: { f1: 52, f2: 104.0, level: 0.15 },
       cryobay: { f1: 58, f2: 87.3, level: 0.16 },
@@ -92,23 +171,74 @@ class ShipAudioEngine {
     this.droneGain.gain.setTargetAtTime(p.level, now, 0.3);
   }
 
-  public setHolodeckProgram(program: 'grid' | 'castle' | 'forest' | 'dragon_cave') {
-    if (!this.ctx || !this.droneOsc1 || !this.droneOsc2 || !this.droneGain || !this.enabled) return;
+  private applyHolodeckSoundscape(program: HolodeckProgramId) {
+    if (!this.ctx || !this.holoAmbientGain || !this.holoFilter || !this.holoWaveLfoGain || !this.holoWaveLfo) {
+      return;
+    }
     const now = this.ctx.currentTime;
-    const map = {
-      grid: { f1: 60, f2: 120.4, level: 0.16 },
-      castle: { f1: 55, f2: 110.0, level: 0.12 },
-      forest: { f1: 73.4, f2: 146.8, level: 0.13 },
-      dragon_cave: { f1: 36, f2: 54.5, level: 0.3 },
-    };
-    const p = map[program] || map.grid;
-    this.droneOsc1.frequency.setTargetAtTime(p.f1, now, 0.4);
-    this.droneOsc2.frequency.setTargetAtTime(p.f2, now, 0.4);
-    this.droneGain.gain.setTargetAtTime(p.level, now, 0.4);
+    // Always keep ship engine drone strictly muted in Holodeck
+    if (this.droneGain) {
+      this.droneGain.gain.setTargetAtTime(0.0, now, 0.18);
+    }
+
+    if (program === 'grid') {
+      // Pure quiet holographic chamber — zero ship hum
+      this.holoAmbientGain.gain.setTargetAtTime(0.0, now, 0.25);
+      this.holoWaveLfoGain.gain.setTargetAtTime(0.0, now, 0.25);
+    } else if (program === 'beach' || program === 'beach_sanctuary' || program === 'beach_bodyart') {
+      // Rhythmic tropical ocean surf & sunlit/twilight sea breeze
+      this.holoFilter.type = 'lowpass';
+      this.holoFilter.frequency.setTargetAtTime(
+        program === 'beach_sanctuary' ? 430 : program === 'beach_bodyart' ? 560 : 520,
+        now,
+        0.35
+      );
+      this.holoFilter.Q.setTargetAtTime(0.8, now, 0.35);
+      this.holoWaveLfo.frequency.setTargetAtTime(
+        program === 'beach_sanctuary' ? 0.11 : 0.14,
+        now,
+        0.3
+      );
+      this.holoWaveLfoGain.gain.setTargetAtTime(program === 'beach_sanctuary' ? 210 : 280, now, 0.4);
+      this.holoAmbientGain.gain.setTargetAtTime(program === 'beach_sanctuary' ? 0.27 : 0.32, now, 0.45);
+    } else if (program === 'castle') {
+      // Gentle open-air highland breeze
+      this.holoFilter.type = 'bandpass';
+      this.holoFilter.frequency.setTargetAtTime(360, now, 0.35);
+      this.holoFilter.Q.setTargetAtTime(0.9, now, 0.35);
+      this.holoWaveLfo.frequency.setTargetAtTime(0.09, now, 0.3);
+      this.holoWaveLfoGain.gain.setTargetAtTime(90, now, 0.4);
+      this.holoAmbientGain.gain.setTargetAtTime(0.14, now, 0.4);
+    } else if (program === 'forest') {
+      // Soft rustling woodland leaves & enchanted breeze
+      this.holoFilter.type = 'bandpass';
+      this.holoFilter.frequency.setTargetAtTime(620, now, 0.35);
+      this.holoFilter.Q.setTargetAtTime(0.85, now, 0.35);
+      this.holoWaveLfo.frequency.setTargetAtTime(0.11, now, 0.3);
+      this.holoWaveLfoGain.gain.setTargetAtTime(140, now, 0.4);
+      this.holoAmbientGain.gain.setTargetAtTime(0.15, now, 0.4);
+    } else if (program === 'dragon_cave') {
+      // Deep distant volcanic magma rumble (natural cave air, not ship engine hum)
+      this.holoFilter.type = 'lowpass';
+      this.holoFilter.frequency.setTargetAtTime(135, now, 0.35);
+      this.holoFilter.Q.setTargetAtTime(1.1, now, 0.35);
+      this.holoWaveLfo.frequency.setTargetAtTime(0.18, now, 0.3);
+      this.holoWaveLfoGain.gain.setTargetAtTime(35, now, 0.4);
+      this.holoAmbientGain.gain.setTargetAtTime(0.28, now, 0.4);
+    }
+  }
+
+  public setHolodeckProgram(program: HolodeckProgramId) {
+    this.currentHolodeckProgram = program;
+    if (!this.ctx || !this.enabled) return;
+    if (this.currentRoom === 'holodeck') {
+      this.applyHolodeckSoundscape(program);
+    }
   }
 
   public setReactorPitch(multiplier: number) {
     if (!this.ctx || !this.droneOsc1 || !this.droneOsc2 || !this.enabled) return;
+    if (this.currentRoom === 'holodeck') return;
     const now = this.ctx.currentTime;
     this.droneOsc1.frequency.setTargetAtTime(64 * multiplier, now, 0.35);
     this.droneOsc2.frequency.setTargetAtTime(96.4 * multiplier, now, 0.35);
@@ -127,6 +257,7 @@ class ShipAudioEngine {
       if (this.enabled) {
         ctx.resume().catch(() => {});
         this.masterGain.gain.setTargetAtTime(0.28, now, 0.15);
+        this.updateAmbientProfile(this.currentRoom);
         this.playChime(520, 680);
       } else {
         this.masterGain.gain.setTargetAtTime(0.0, now, 0.12);
@@ -160,6 +291,38 @@ class ShipAudioEngine {
     gain.connect(this.masterGain);
     osc.start(now);
     osc.stop(now + 0.24);
+  }
+
+  public playWaterSplash() {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+
+    const now = ctx.currentTime;
+    const len = Math.floor(ctx.sampleRate * 0.36);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.sin((i / len) * Math.PI) * Math.exp(-i / (len * 0.42));
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1150, now);
+    bp.frequency.exponentialRampToValueAtTime(420, now + 0.34);
+    bp.Q.value = 1.2;
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.32, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.masterGain);
+    src.start(now);
   }
 
   public playSnapTick(isSeat = false) {
@@ -357,6 +520,31 @@ class ShipAudioEngine {
     gain.connect(this.masterGain);
     osc.start(now);
     osc.stop(now + 1.9);
+  }
+
+  /** Star Trek-style Holodeck Arch holographic materialization / dematerialization shimmer */
+  public playArchShimmer(materialize: boolean) {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+    const now = ctx.currentTime;
+    const freqs = materialize ? [340, 510, 760, 1140] : [1080, 720, 480, 290];
+    freqs.forEach((f, idx) => {
+      if (!this.masterGain) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+      const startT = now + idx * 0.045;
+      osc.frequency.setValueAtTime(f, startT);
+      osc.frequency.exponentialRampToValueAtTime(materialize ? f * 1.28 : f * 0.72, startT + 0.26);
+      gain.gain.setValueAtTime(0.001, startT);
+      gain.gain.linearRampToValueAtTime(0.075, startT + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0008, startT + 0.3);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(startT);
+      osc.stop(startT + 0.32);
+    });
   }
 }
 
