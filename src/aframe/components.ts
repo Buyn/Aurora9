@@ -12,19 +12,23 @@ import {
   createDialogueBoardTexture,
   createDialogueChoiceTexture,
   createDoorSignTexture,
-  createPhotorealisticCrewTexture,
+  createDirectionalCrewTextures,
   createPlanetRingTexture,
   createSpeechBubbleTexture,
   createZoneSignTexture,
   drawLiveTelemetryScreen,
+  getCastleStoneTexture,
   getDeckFloorTexture,
+  getFantasySkyTexture,
   getGasGiantTexture,
   getGrassTexture,
   getHazardStripeTexture,
+  getHolodeckGridTexture,
   getHullPanelTexture,
   getSpaceSkyTexture,
   getWarmWoodDeckTexture,
 } from './textures';
+import { registerHolodeckAFrameComponents } from './holodeckComponents';
 
 let registered = false;
 
@@ -97,11 +101,11 @@ function createProximityWarningTexture(THREE: any) {
   ctx.font = '700 40px "Chakra Petch", "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('ПОДОЙДИТЕ БЛИЖЕ К ШЛЮЗУ', 384, 74);
+  ctx.fillText('MOVE CLOSER TO AIRLOCK', 384, 74);
 
   ctx.fillStyle = '#fdba74';
   ctx.font = '500 26px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('Телепортируйтесь ко входу, чтобы открыть дверь', 384, 134);
+  ctx.fillText('Teleport near the entrance to open the door', 384, 134);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -113,6 +117,7 @@ export function registerShipAFrameComponents() {
   if (registered || typeof window === 'undefined' || !window.AFRAME) return;
   registered = true;
   shipTelemetry.start();
+  registerHolodeckAFrameComponents();
 
   const AFRAME = window.AFRAME;
   const THREE = AFRAME.THREE;
@@ -254,6 +259,8 @@ export function registerShipAFrameComponents() {
         else if (kind === 'deck') map = getDeckFloorTexture(accent, repeatX, repeatY);
         else if (kind === 'grass') map = getGrassTexture(repeatX, repeatY);
         else if (kind === 'warm-wood') map = getWarmWoodDeckTexture(repeatX, repeatY);
+        else if (kind === 'holodeck-grid') map = getHolodeckGridTexture(repeatX, repeatY);
+        else if (kind === 'castle-stone') map = getCastleStoneTexture(repeatX, repeatY);
         else if (kind === 'hazard') map = getHazardStripeTexture(repeatX);
         else if (kind === 'sky-nebula') {
           map = getSpaceSkyTexture('nebula');
@@ -263,6 +270,15 @@ export function registerShipAFrameComponents() {
           isUnlit = true;
         } else if (kind === 'sky-deep') {
           map = getSpaceSkyTexture('deep');
+          isUnlit = true;
+        } else if (kind === 'sky-castle') {
+          map = getFantasySkyTexture('castle');
+          isUnlit = true;
+        } else if (kind === 'sky-forest') {
+          map = getFantasySkyTexture('forest');
+          isUnlit = true;
+        } else if (kind === 'sky-cavern') {
+          map = getFantasySkyTexture('cavern');
           isUnlit = true;
         } else if (kind === 'gas-giant') {
           map = getGasGiantTexture();
@@ -695,8 +711,8 @@ export function registerShipAFrameComponents() {
         const halfG = 0.5 * gravity;
 
         // Ray-march along the gentle curve to find exact terrain/deck ground intersection
-        const maxT = 1.65;
-        const marchSteps = 44;
+        const maxT = roomId === 'holodeck' ? 2.55 : 1.65;
+        const marchSteps = roomId === 'holodeck' ? 60 : 44;
         let tHit = maxT;
         let prevT = 0;
         for (let s = 1; s <= marchSteps; s++) {
@@ -1299,10 +1315,10 @@ export function registerShipAFrameComponents() {
   // 9. Live Real-Time 3D Telemetry Console Display Panel (Redraws live graphs at ~4 Hz)
   AFRAME.registerComponent('console-display', {
     schema: {
-      title: { type: 'string', default: 'СИСТЕМЫ КОРАБЛЯ' },
-      line1: { type: 'string', default: 'Сектор: Туманность Авроры' },
-      line2: { type: 'string', default: 'Обшивка: 100% · Гравитация: 1.0 G' },
-      line3: { type: 'string', default: 'Шлюзы синхронизированы' },
+      title: { type: 'string', default: 'SHIP SYSTEMS' },
+      line1: { type: 'string', default: 'Sector: Aurora Nebula' },
+      line2: { type: 'string', default: 'Hull: 100% · Gravity: 1.0 G' },
+      line3: { type: 'string', default: 'Airlocks synchronized' },
       accent: { type: 'color', default: '#38bdf8' },
       graph: { type: 'string', default: 'orbit' },
       channel: { type: 'string', default: 'deck' },
@@ -1369,28 +1385,28 @@ export function registerShipAFrameComponents() {
       this.modeIndex = 0;
       this.modes = [
         {
-          name: 'Номинальный режим',
+          name: 'Nominal Mode',
           colorA: new THREE.Color(0x0ea5e9),
           colorB: new THREE.Color(0x7dd3fc),
           speed: 1.0,
           pitch: 1.0,
-          temp: '4 820 K · Мощность 82%',
+          temp: '4,820 K · Output 82%',
         },
         {
-          name: 'Режим форсажа',
+          name: 'Overdrive Mode',
           colorA: new THREE.Color(0xd97706),
           colorB: new THREE.Color(0xfef08a),
           speed: 2.6,
           pitch: 1.38,
-          temp: '7 940 K · Мощность 118%',
+          temp: '7,940 K · Output 118%',
         },
         {
-          name: 'Тихий ход',
+          name: 'Silent Running',
           colorA: new THREE.Color(0x4f46e5),
           colorB: new THREE.Color(0xa5b4fc),
           speed: 0.4,
           pitch: 0.72,
-          temp: '2 110 K · Мощность 34%',
+          temp: '2,110 K · Output 34%',
         },
       ];
 
@@ -1526,10 +1542,10 @@ export function registerShipAFrameComponents() {
         const screenEl = document.querySelector('#reactorStatusScreen') as any;
         if (screenEl) {
           screenEl.setAttribute('console-display', {
-            title: 'ТЕРМОЯДЕРНЫЙ РЕАКТОР',
-            line1: `Режим: ${mode.name}`,
+            title: 'FUSION REACTOR CORE',
+            line1: `Mode: ${mode.name}`,
             line2: mode.temp,
-            line3: 'Нажмите кнопку для смены режима',
+            line3: 'Press button to switch reactor mode',
             accent: `#${mode.colorA.getHexString()}`,
             graph: 'wave',
           });
@@ -1563,8 +1579,8 @@ export function registerShipAFrameComponents() {
       this.systemIndex = 0;
       this.systems = [
         {
-          name: 'Система Авроры',
-          info: 'Двойная звезда · 4 планеты · Текущий курс',
+          name: 'Aurora System',
+          info: 'Binary Star · 4 Planets · Active Course',
           starColor: 0xfde047,
           planets: [
             { r: 0.52, size: 0.055, speed: 1.1, color: 0x94a3b8, ring: false },
@@ -1574,8 +1590,8 @@ export function registerShipAFrameComponents() {
           ],
         },
         {
-          name: 'Система Кеплер-186',
-          info: 'Красный карлик · Обитаемая зона · 582 св. года',
+          name: 'Kepler-186 System',
+          info: 'Red Dwarf · Habitable Zone · 582 ly',
           starColor: 0xf97316,
           planets: [
             { r: 0.48, size: 0.06, speed: 1.4, color: 0xfb923c, ring: false },
@@ -1585,8 +1601,8 @@ export function registerShipAFrameComponents() {
           ],
         },
         {
-          name: 'Туманность Ориона',
-          info: 'Голубой сверхгигант · Протопланетный диск',
+          name: 'Orion Nebula',
+          info: 'Blue Supergiant · Protoplanetary Disk',
           starColor: 0x38bdf8,
           planets: [
             { r: 0.58, size: 0.07, speed: 1.25, color: 0x7dd3fc, ring: false },
@@ -1693,10 +1709,10 @@ export function registerShipAFrameComponents() {
         const screen = document.querySelector('#orreryScreen') as any;
         if (screen) {
           screen.setAttribute('console-display', {
-            title: 'ЗВЁЗДНЫЙ ПЛАНЕТАРИЙ',
+            title: 'STELLAR ORRERY',
             line1: sys.name,
             line2: sys.info,
-            line3: 'Нажмите на планетарий для смены системы',
+            line3: 'Click the orrery to switch star system',
             accent: '#818cf8',
             graph: 'orbit',
           });
@@ -1914,7 +1930,7 @@ export function registerShipAFrameComponents() {
   AFRAME.registerComponent('ship-switch', {
     schema: {
       event: { type: 'string', default: 'ship-hyperjump' },
-      label: { type: 'string', default: 'АКТИВИРОВАТЬ' },
+      label: { type: 'string', default: 'ACTIVATE' },
       accent: { type: 'color', default: '#f59e0b' },
     },
     init: function () {
@@ -2073,9 +2089,9 @@ export function registerShipAFrameComponents() {
   // 15. Cryo-Bay Interactive Stasis Pod
   AFRAME.registerComponent('cryo-pod', {
     schema: {
-      crewName: { type: 'string', default: 'Капсула №1' },
-      role: { type: 'string', default: 'Бортинженер' },
-      temp: { type: 'string', default: '-142.4 °C · Пульс 4 уд/мин' },
+      crewName: { type: 'string', default: 'Pod #1' },
+      role: { type: 'string', default: 'Flight Officer' },
+      temp: { type: 'string', default: '-142.4 °C · 4 BPM' },
     },
     init: function () {
       const group = new THREE.Group();
@@ -2246,12 +2262,12 @@ export function registerShipAFrameComponents() {
         const screen = document.querySelector('#airlockStatusScreen') as any;
         if (screen) {
           screen.setAttribute('console-display', {
-            title: 'ШЛЮЗОВАЯ КАМЕРА №2',
-            line1: this.isOpen ? 'Бронезаслонка: ОТКРЫТА' : 'Бронезаслонка: ЗАКРЫТА',
-            line2: 'Герметичность отсека: 100%',
+            title: 'EVA AIRLOCK BAY #2',
+            line1: this.isOpen ? 'Blast Shutter: OPEN' : 'Blast Shutter: CLOSED',
+            line2: 'Compartment Seal: 100%',
             line3: this.isOpen
-              ? 'Прямой визуальный контроль стыковки'
-              : 'Активируйте заслонку для обзора космоса',
+              ? 'Direct visual docking bay inspection'
+              : 'Activate shutter for exterior space view',
             accent: '#fb923c',
             graph: 'bars',
           });
@@ -2368,14 +2384,17 @@ export function registerShipAFrameComponents() {
     },
   });
 
-  // 19. Photorealistic Full-Body Billboard Crew Member + 3D VR Interactive Branching Dialogue System
+  // 19. 4-Directional Photorealistic Billboard Crew Member + 3D VR Interactive Branching Dialogue System
   AFRAME.registerComponent('crew-sprite', {
     schema: {
-      profileId: { type: 'string', default: 'anna' },
+      profileId: { type: 'string', default: 'scarlett' },
+      facing: { type: 'number', default: 0 }, // World facing yaw in degrees (0 = +Z, 90 = +X, 180 = -Z, -90 = -X)
     },
     init: function () {
-      const profile = CREW_PROFILES[this.data.profileId] || CREW_PROFILES.anna;
+      const profile = CREW_PROFILES[this.data.profileId] || CREW_PROFILES.scarlett;
       this.profile = profile;
+      this.facingRad = (this.data.facing * Math.PI) / 180;
+      this.currentViewIdx = 0;
       this.dialogOpen = false;
       this.currentNodeId = profile.startNodeId;
       this._camPos = new THREE.Vector3();
@@ -2399,7 +2418,7 @@ export function registerShipAFrameComponents() {
       shadowMesh.position.y = 0.015;
       group.add(shadowMesh);
 
-      // Interactive floor ring beneath crew member
+      // Interactive floor ring beneath crew member + subtle facing direction chevron
       this.ringMat = new THREE.MeshBasicMaterial({
         color: new THREE.Color(profile.accent),
         transparent: true,
@@ -2411,24 +2430,35 @@ export function registerShipAFrameComponents() {
       ring.position.y = 0.022;
       group.add(ring);
 
-      // Photorealistic billboard sprite container
+      const chevronPivot = new THREE.Group();
+      chevronPivot.rotation.y = this.facingRad;
+      const chevron = new THREE.Mesh(new THREE.CircleGeometry(0.085, 3), this.ringMat);
+      chevron.rotation.x = -Math.PI / 2;
+      chevron.rotation.z = -Math.PI / 2;
+      chevron.position.set(0, 0.024, 0.57);
+      chevronPivot.add(chevron);
+      group.add(chevronPivot);
+
+      // 4-Directional Photorealistic Billboard Container (0: Front, 1: Right, 2: Back, 3: Left)
       this.billboard = new THREE.Group();
       group.add(this.billboard);
 
-      const photoTex = createPhotorealisticCrewTexture(
+      this.dirTextures = createDirectionalCrewTextures(
         profile.photoUrl,
         profile.chromaKey,
+        profile.viewCrops,
         profile.name,
         profile.role,
-        profile.accent
+        profile.accent,
+        profile.holoTint
       );
-      const spriteMat = new THREE.MeshBasicMaterial({
-        map: photoTex,
+      this.spriteMat = new THREE.MeshBasicMaterial({
+        map: this.dirTextures[0],
         transparent: true,
         alphaTest: 0.14,
         side: THREE.DoubleSide,
       });
-      this.spriteMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.22, 1.84), spriteMat);
+      this.spriteMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.22, 1.84), this.spriteMat);
       this.spriteMesh.position.y = 0.92;
       this.billboard.add(this.spriteMesh);
 
@@ -2468,9 +2498,9 @@ export function registerShipAFrameComponents() {
         const yPos = isClose ? 0.56 : 1.32 - slotIdx * 0.25;
         btn.setAttribute('width', isClose ? '1.15' : '1.92');
         btn.setAttribute('height', '0.21');
-        btn.setAttribute('position', `${isClose ? 1.35 : 1.35} ${yPos} 0.2`);
+        btn.setAttribute('position', `1.35 ${yPos} 0.2`);
         btn.setAttribute('material', 'shader: flat; transparent: true; side: double');
-        btn.dataset.choiceLabel = isClose ? 'Завершить диалог' : '';
+        btn.dataset.choiceLabel = isClose ? 'End Dialogue' : '';
 
         const setTex = (label: string, hovered: boolean) => {
           const mesh = btn.getObject3D('mesh');
@@ -2504,7 +2534,6 @@ export function registerShipAFrameComponents() {
             window.dispatchEvent(new CustomEvent(choice.actionEvent));
           }
           if (choice.nextNodeId && this.profile.nodes[choice.nextNodeId]) {
-            // Brief slight delay if an action changed telemetry so live numbers reflect immediately
             window.setTimeout(() => this.renderNode(choice.nextNodeId!), choice.actionEvent ? 80 : 0);
           } else {
             this.closeDialogue();
@@ -2557,8 +2586,8 @@ export function registerShipAFrameComponents() {
 
           this.closeSlot.el.setAttribute('visible', 'true');
           this.closeSlot.el.classList.add('clickable');
-          this.closeSlot.el.dataset.choiceLabel = 'Завершить диалог';
-          this.closeSlot.setTex('Завершить диалог', false);
+          this.closeSlot.el.dataset.choiceLabel = 'End Dialogue';
+          this.closeSlot.setTex('End Dialogue', false);
           this.refreshRaycasters();
         };
 
@@ -2595,7 +2624,6 @@ export function registerShipAFrameComponents() {
         this.ringMat.opacity = 0.42;
       };
       this.onClick = (evt: Event) => {
-        // Ignore bubbled clicks from child choice buttons
         if (evt.target !== this.el) return;
         shipAudio.unlockIfEnabled();
         if (this.dialogOpen) {
@@ -2617,13 +2645,36 @@ export function registerShipAFrameComponents() {
       if (cam) {
         cam.getWorldPosition(this._camPos);
         this.el.object3D.getWorldPosition(this._selfPos);
-        const angle = Math.atan2(
+        const camAngle = Math.atan2(
           this._camPos.x - this._selfPos.x,
           this._camPos.z - this._selfPos.z
         );
-        this.billboard.rotation.y = angle;
+        this.billboard.rotation.y = camAngle;
         if (this.panelRoot?.object3D) {
-          this.panelRoot.object3D.rotation.y = angle;
+          this.panelRoot.object3D.rotation.y = camAngle;
+        }
+
+        // Compute camera angle relative to the character's world facing orientation
+        let rel = camAngle - this.facingRad;
+        while (rel > Math.PI) rel -= Math.PI * 2;
+        while (rel < -Math.PI) rel += Math.PI * 2;
+
+        // Select the matching directional view (0: Front, 1: Right Profile, 2: Back, 3: Left Profile)
+        let viewIdx = 0;
+        if (Math.abs(rel) <= Math.PI * 0.25) {
+          viewIdx = 0;
+        } else if (rel < -Math.PI * 0.25 && rel >= -Math.PI * 0.75) {
+          viewIdx = 1;
+        } else if (Math.abs(rel) > Math.PI * 0.75) {
+          viewIdx = 2;
+        } else {
+          viewIdx = 3;
+        }
+
+        if (viewIdx !== this.currentViewIdx && this.dirTextures?.[viewIdx]) {
+          this.currentViewIdx = viewIdx;
+          this.spriteMat.map = this.dirTextures[viewIdx];
+          this.spriteMat.needsUpdate = true;
         }
       }
 
@@ -2636,18 +2687,21 @@ export function registerShipAFrameComponents() {
       this.el.removeEventListener('mouseenter', this.onEnter);
       this.el.removeEventListener('mouseleave', this.onLeave);
       this.el.removeEventListener('click', this.onClick);
+      if (this.dirTextures) {
+        this.dirTextures.forEach((tex: any) => tex?.dispose?.());
+      }
     },
   });
 
   // 20. Low-Poly Floating Service / Botanical / Medical Ship Drone Entity
   AFRAME.registerComponent('ship-drone', {
     schema: {
-      name: { type: 'string', default: 'Дрон «Искра-4»' },
+      name: { type: 'string', default: 'Drone Spark-4' },
       accent: { type: 'color', default: '#38bdf8' },
       patrolAxis: { type: 'string', default: 'z' },
       patrolRange: { type: 'number', default: 2.2 },
       height: { type: 'number', default: 1.55 },
-      greeting: { type: 'string', default: 'Бип-бип! Сканирование палубы завершено, всё чисто.' },
+      greeting: { type: 'string', default: 'Beep-beep! Deck scan complete, Captain — all systems clear.' },
     },
     init: function () {
       const group = new THREE.Group();
@@ -2708,7 +2762,7 @@ export function registerShipAFrameComponents() {
 
       // Greeting bubble billboard
       this.bubbleMat = new THREE.MeshBasicMaterial({
-        map: createSpeechBubbleTexture(this.data.name, 'Бортовой дрон', this.data.greeting, this.data.accent),
+        map: createSpeechBubbleTexture(this.data.name, 'Ship Drone', this.data.greeting, this.data.accent),
         transparent: true,
         side: THREE.DoubleSide,
       });
@@ -3098,15 +3152,15 @@ export function registerShipAFrameComponents() {
     },
   });
 
-  // 25. Galley Counter & Interactive Beverage Synthesizer (Lounge / Камбуз)
+  // 25. Galley Counter & Interactive Beverage Synthesizer (Lounge & Galley)
   AFRAME.registerComponent('galley-counter', {
     init: function () {
       const group = new THREE.Group();
       this.drinkIndex = 0;
       this.drinks = [
-        { name: 'Кофе «Аврора»', color: 0x78350f, desc: 'Свежеобжаренный эспрессо · 78 °C' },
-        { name: 'Мятный чай из сада', color: 0x10b981, desc: 'Собран в гидропонике · 72 °C' },
-        { name: 'Космический какао', color: 0x9a3412, desc: 'С корицей и сливками · 75 °C' },
+        { name: 'Aurora Espresso', color: 0x78350f, desc: 'Fresh-roasted double shot · 78 °C' },
+        { name: 'Bio-Dome Mint Tea', color: 0x10b981, desc: 'Picked fresh in Hydroponics · 72 °C' },
+        { name: 'Starlight Spiced Cocoa', color: 0x9a3412, desc: 'With cinnamon & velvet cream · 75 °C' },
       ];
 
       const woodMat = new THREE.MeshStandardMaterial({
@@ -3200,10 +3254,10 @@ export function registerShipAFrameComponents() {
         const screen = document.querySelector('#galleyMenuScreen') as any;
         if (screen) {
           screen.setAttribute('console-display', {
-            title: 'КАМБУЗ · СИНТЕЗАТОР',
-            line1: `Подано: ${d.name}`,
+            title: 'GALLEY · SYNTHESIZER',
+            line1: `Served: ${d.name}`,
             line2: d.desc,
-            line3: 'Нажмите кнопку, чтобы приготовить другой напиток',
+            line3: 'Press button to brew another beverage',
             accent: '#fbbf24',
             graph: 'bars',
           });
@@ -3297,9 +3351,9 @@ export function registerShipAFrameComponents() {
     init: function () {
       this.mode = 0;
       this.modes = [
-        { name: 'Утренний свет', hemi: '#d1fae5', point: '#fef3c7', accent: '#34d399' },
-        { name: 'Тёплый закат', hemi: '#fed7aa', point: '#fb923c', accent: '#f59e0b' },
-        { name: 'Биолюминесценция', hemi: '#a5f3fc', point: '#34d399', accent: '#22d3ee' },
+        { name: 'Morning Sunlight', hemi: '#d1fae5', point: '#fef3c7', accent: '#34d399' },
+        { name: 'Golden Sunset', hemi: '#fed7aa', point: '#fb923c', accent: '#f59e0b' },
+        { name: 'Bioluminescence', hemi: '#a5f3fc', point: '#34d399', accent: '#22d3ee' },
       ];
       this.onCycle = () => {
         this.mode = (this.mode + 1) % this.modes.length;
@@ -3588,8 +3642,8 @@ export function registerShipAFrameComponents() {
   // 31. Botanical Park Zone Wayfinding Signpost
   AFRAME.registerComponent('garden-signpost', {
     schema: {
-      title: { type: 'string', default: 'ЗОНА ЛЕСА' },
-      subtitle: { type: 'string', default: 'Хвойная и лиственная роща' },
+      title: { type: 'string', default: 'FOREST ZONE' },
+      subtitle: { type: 'string', default: 'Shaded conifer and fern grove' },
       accent: { type: 'color', default: '#34d399' },
     },
     init: function () {

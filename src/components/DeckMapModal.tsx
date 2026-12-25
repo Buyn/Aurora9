@@ -21,7 +21,7 @@ export function DeckMapModal({
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Схема отсеков корабля"
+      aria-label="Aurora-9 Deck Blueprint"
       onClick={onClose}
     >
       <div
@@ -31,16 +31,16 @@ export function DeckMapModal({
         <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
           <div>
             <h2 className="font-display text-lg font-bold tracking-wide text-white">
-              Схема отсеков корабля «Аврора-9»
+              Aurora-9 Deck Blueprint
             </h2>
             <p className="mt-0.5 text-xs text-slate-400">
-              Каждый отсек — отдельная A-Frame веб-страница. Выберите отсек для перехода.
+              Each compartment is a standalone A-Frame web page. Select a bay to travel, Captain.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Закрыть карту"
+            aria-label="Close deck map"
             className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700/70 bg-slate-900 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-sky-400"
           >
             <X className="h-4 w-4" />
@@ -54,7 +54,7 @@ export function DeckMapModal({
               <svg
                 viewBox="0 0 100 100"
                 className="mx-auto h-72 w-full max-w-[290px]"
-                aria-label="План палубы Аврора-9"
+                aria-label="Aurora-9 deck layout"
               >
                 {/* Ship outer silhouette enclosing all 8 compartments */}
                 <path
@@ -119,7 +119,7 @@ export function DeckMapModal({
                 })}
               </svg>
               <div className="mt-2 flex items-center justify-between border-t border-slate-800/80 pt-2.5 text-xs text-slate-400">
-                <span>Посещено отсеков: {visitedRooms.length} из {ROOM_ORDER.length}</span>
+                <span>Visited: {visitedRooms.length} of {ROOM_ORDER.length} bays</span>
                 <span className="font-mono-num text-slate-300">/{ROOMS[currentRoom].file}</span>
               </div>
             </div>
@@ -161,7 +161,7 @@ export function DeckMapModal({
 
                     <div className="flex shrink-0 items-center gap-1.5 text-xs">
                       {isCurrent ? (
-                        <span className="font-medium text-sky-300">Вы здесь</span>
+                        <span className="font-medium text-sky-300">Current</span>
                       ) : (
                         <>
                           {isVisited && <Check className="h-3.5 w-3.5 text-slate-400" />}

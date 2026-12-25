@@ -21,27 +21,27 @@ interface ReactorModeDef {
 }
 
 const REACTOR_MODES: ReactorModeDef[] = [
-  { name: 'Номинальный режим', targetTemp: 4820, targetPower: 82, accent: '#0ea5e9' },
-  { name: 'Режим форсажа', targetTemp: 7940, targetPower: 118, accent: '#f59e0b' },
-  { name: 'Тихий ход', targetTemp: 2110, targetPower: 34, accent: '#818cf8' },
+  { name: 'Nominal Mode', targetTemp: 4820, targetPower: 82, accent: '#0ea5e9' },
+  { name: 'Overdrive Mode', targetTemp: 7940, targetPower: 118, accent: '#f59e0b' },
+  { name: 'Silent Running', targetTemp: 2110, targetPower: 34, accent: '#818cf8' },
 ];
 
 const GARDEN_MODES = [
-  { name: 'Утренний свет', targetO2: 22.4, targetHum: 68, targetTemp: 22.1, accent: '#34d399' },
-  { name: 'Тёплый закат', targetO2: 21.8, targetHum: 64, targetTemp: 24.3, accent: '#f59e0b' },
-  { name: 'Биолюминесценция', targetO2: 23.5, targetHum: 74, targetTemp: 20.6, accent: '#22d3ee' },
+  { name: 'Morning Sun', targetO2: 22.4, targetHum: 68, targetTemp: 22.1, accent: '#34d399' },
+  { name: 'Golden Sunset', targetO2: 21.8, targetHum: 64, targetTemp: 24.3, accent: '#f59e0b' },
+  { name: 'Bioluminescence', targetO2: 23.5, targetHum: 74, targetTemp: 20.6, accent: '#22d3ee' },
 ];
 
 const DRINKS = [
-  { name: 'Кофе «Аврора»', temp: 78, desc: 'Свежеобжаренный эспрессо' },
-  { name: 'Мятный чай из сада', temp: 72, desc: 'Листья из зоны полей' },
-  { name: 'Космический какао', temp: 75, desc: 'С корицей и сливками' },
+  { name: 'Aurora Espresso', temp: 78, desc: 'Freshly roasted starship espresso' },
+  { name: 'Garden Mint Tea', temp: 72, desc: 'Harvested from the Bio-Dome fields' },
+  { name: 'Spiced Space Cocoa', temp: 75, desc: 'Rich cocoa with cinnamon cream' },
 ];
 
 const ORRERY_SYSTEMS = [
-  { name: 'Система Авроры', info: 'Двойная звезда · 4 планеты' },
-  { name: 'Система Кеплер-186', info: 'Красный карлик · 582 св. года' },
-  { name: 'Туманность Ориона', info: 'Голубой сверхгигант · Диск' },
+  { name: 'Aurora System', info: 'Binary star · 4 planets' },
+  { name: 'Kepler-186 System', info: 'Red dwarf · 582 light-years' },
+  { name: 'Orion Nebula', info: 'Blue supergiant · Protoplanetary disk' },
 ];
 
 const HISTORY_LEN = 36;
@@ -65,8 +65,8 @@ class ShipTelemetryEngine {
   gardenTemp = 22.1; // °C
   cryoTemp = -142.1; // °C
   galleyTemp = 78.0; // °C
-  selectedCryoName = 'Все 6 капсул';
-  selectedCryoRole = 'Стазис стабилен';
+  selectedCryoName = 'All 6 Pods';
+  selectedCryoRole = 'Stasis Stable';
 
   // Rolling real-time chart histories
   reactorTempHistory: number[] = [];
@@ -129,7 +129,7 @@ class ShipTelemetryEngine {
       const d = (e as CustomEvent).detail;
       if (d?.crewName) {
         this.selectedCryoName = d.crewName;
-        this.selectedCryoRole = d.role || 'Стазис стабилен';
+        this.selectedCryoRole = d.role || 'Stasis Stable';
       }
     });
 

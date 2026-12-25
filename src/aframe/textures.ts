@@ -201,7 +201,7 @@ export function createDoorSignTexture(
   roomTitle: string,
   pageFile: string,
   accentHex: string,
-  subtitle = 'ПЕРЕХОД В ОТСЕК'
+  subtitle = 'AIRLOCK ACCESS'
 ) {
   const key = `sign_${roomTitle}_${pageFile}_${accentHex}`;
   if (textureCache.has(key)) return textureCache.get(key);
@@ -243,16 +243,16 @@ export function createDoorSignTexture(
   ctx.textAlign = 'right';
   ctx.fillText(`/${pageFile}`, 988, 34);
 
-  // Main Russian Room Title
+  // Main Room Title
   ctx.fillStyle = '#f8fafc';
-  ctx.font = '700 66px "Chakra Petch", "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.font = '700 64px "Chakra Petch", "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(roomTitle, 512, 134);
 
   // Bottom prompt
   ctx.fillStyle = accentHex;
   ctx.font = '500 26px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('Нажмите на шлюз для перехода на страницу отсека →', 512, 206);
+  ctx.fillText('Click airlock door to enter compartment →', 512, 206);
 
   const tex = finalizeTexture(canvas, { clamp: true, isColor: true });
   textureCache.set(key, tex);
@@ -1011,49 +1011,49 @@ export function drawLiveTelemetryScreen(
   if (channel === 'reactor') {
     const mode = shipTelemetry.getReactorMode();
     activeAccent = mode.accent;
-    title = 'ТЕРМОЯДЕРНЫЙ РЕАКТОР';
+    title = 'FUSION REACTOR CORE';
     badge = `${Math.round(shipTelemetry.reactorTemp)} K`;
     liveLines = [
-      `Режим: ${mode.name}`,
-      `Мощность: ${shipTelemetry.reactorPower.toFixed(1)}% (${shipTelemetry.reactorMw} МВт)`,
-      'Температура ядра и магнитный поток в реальном времени',
+      `Mode: ${mode.name}`,
+      `Output: ${shipTelemetry.reactorPower.toFixed(1)}% (${shipTelemetry.reactorMw} MW)`,
+      'Live core plasma temperature & magnetic flux',
     ];
     history = shipTelemetry.reactorTempHistory;
     minVal = 1500;
     maxVal = 9500;
     unit = 'K';
   } else if (channel === 'nav') {
-    title = 'НАВИГАЦИЯ · АВРОРА-9';
-    badge = `${shipTelemetry.hyperFlux.toFixed(1)} ТВт`;
+    title = 'NAVIGATION · AURORA-9';
+    badge = `${shipTelemetry.hyperFlux.toFixed(1)} TW`;
     liveLines = [
       shipTelemetry.hyperjumpPulse > 0.05
-        ? 'ГИПЕРПРЫЖОК АКТИВЕН · ИМПУЛЬС'
-        : 'Курс: Сектор Лебедя · Орбита стабильна',
-      `Поток гипердвигателя: ${shipTelemetry.hyperFlux.toFixed(1)} ТВт · Щиты: 100%`,
-      'Нажмите «Гиперпрыжок» для импульса поля',
+        ? 'HYPERJUMP ACTIVE · PULSE ENGAGED'
+        : 'Course: Cygnus Sector · Orbit Stable',
+      `Hyperdrive Flux: ${shipTelemetry.hyperFlux.toFixed(1)} TW · Shields: 100%`,
+      'Press HYPERJUMP to trigger warp starfield pulse',
     ];
     history = shipTelemetry.fluxHistory;
     minVal = 0;
     maxVal = 110;
-    unit = 'ТВт';
+    unit = 'TW';
   } else if (channel === 'sensors') {
-    title = 'ДАТЧИКИ КОРПУСА';
-    badge = `${shipTelemetry.hullPressure.toFixed(1)} кПа`;
+    title = 'HULL & LIFE SENSORS';
+    badge = `${shipTelemetry.hullPressure.toFixed(1)} kPa`;
     liveLines = [
-      `Давление: ${shipTelemetry.hullPressure.toFixed(2)} кПа · O₂: ${shipTelemetry.gardenO2.toFixed(1)}%`,
-      `Все 8 отсеков герметичны · Биокупол: ${shipTelemetry.gardenTemp.toFixed(1)} °C`,
+      `Pressure: ${shipTelemetry.hullPressure.toFixed(2)} kPa · O₂: ${shipTelemetry.gardenO2.toFixed(1)}%`,
+      `All 9 bays sealed · Bio-Dome: ${shipTelemetry.gardenTemp.toFixed(1)} °C`,
     ];
     history = shipTelemetry.pressureHistory;
     minVal = 99;
     maxVal = 103;
-    unit = 'кПа';
+    unit = 'kPa';
   } else if (channel === 'power') {
     const mode = shipTelemetry.getReactorMode();
-    title = 'ЭНЕРГОСИСТЕМА';
-    badge = `${shipTelemetry.reactorMw} МВт`;
+    title = 'POWER GRID';
+    badge = `${shipTelemetry.reactorMw} MW`;
     liveLines = [
-      `Реактор: ${mode.name} · ${Math.round(shipTelemetry.reactorTemp)} K`,
-      `Нагрузка сети: ${shipTelemetry.reactorPower.toFixed(1)}% · Резерв: 100%`,
+      `Reactor: ${mode.name} · ${Math.round(shipTelemetry.reactorTemp)} K`,
+      `Grid Load: ${shipTelemetry.reactorPower.toFixed(1)}% · Reserve: 100%`,
     ];
     history = shipTelemetry.powerHistory;
     minVal = 15;
@@ -1062,12 +1062,12 @@ export function drawLiveTelemetryScreen(
   } else if (channel === 'garden') {
     const gm = shipTelemetry.getGardenMode();
     activeAccent = gm.accent;
-    title = 'БИОКУПОЛ · КЛИМАТ-КОНТРОЛЬ';
+    title = 'BIO-DOME · CLIMATE CONTROL';
     badge = `O₂ ${shipTelemetry.gardenO2.toFixed(1)}%`;
     liveLines = [
-      `Освещение: ${gm.name}`,
-      `Температура: ${shipTelemetry.gardenTemp.toFixed(1)} °C · Влажность: ${shipTelemetry.gardenHumidity.toFixed(0)}%`,
-      '4 зоны: Лес · Поля · Вода · Холмы (780 м²)',
+      `Lighting: ${gm.name}`,
+      `Temperature: ${shipTelemetry.gardenTemp.toFixed(1)} °C · Humidity: ${shipTelemetry.gardenHumidity.toFixed(0)}%`,
+      '4 Biomes: Forest · Meadows · Lagoon · Hills (780 m²)',
     ];
     history = shipTelemetry.gardenO2History;
     minVal = 20;
@@ -1075,60 +1075,60 @@ export function drawLiveTelemetryScreen(
     unit = '%';
   } else if (channel === 'galley') {
     const drink = shipTelemetry.getCurrentDrink();
-    title = 'КАМБУЗ · СИНТЕЗАТОР';
+    title = 'GALLEY · SYNTHESIZER';
     badge = `${shipTelemetry.galleyTemp.toFixed(1)} °C`;
     liveLines = [
-      `Подано: ${drink.name}`,
-      `${drink.desc} · Нагрев: ${shipTelemetry.galleyTemp.toFixed(1)} °C`,
-      'Нажмите кнопку на стойке или поговорите с Максимом',
+      `Serving: ${drink.name}`,
+      `${drink.desc} · Temp: ${shipTelemetry.galleyTemp.toFixed(1)} °C`,
+      'Press counter switch or talk to Audrey Everdeen',
     ];
     history = shipTelemetry.powerHistory;
     minVal = 20;
     maxVal = 130;
     unit = '°C';
   } else if (channel === 'cryo') {
-    title = `БИОМЕТРИЯ · ${shipTelemetry.selectedCryoName.toUpperCase()}`;
+    title = `BIOMETRICS · ${shipTelemetry.selectedCryoName.toUpperCase()}`;
     badge = `${shipTelemetry.cryoTemp.toFixed(1)} °C`;
     liveLines = [
       `${shipTelemetry.selectedCryoRole}`,
-      `Криоконтур: ${shipTelemetry.cryoTemp.toFixed(2)} °C · Пульс: 4 уд/мин`,
-      'Живая кардиограмма стазиса — нажмите на любую капсулу',
+      `Cryo Loop: ${shipTelemetry.cryoTemp.toFixed(2)} °C · Heart Rate: 4 BPM`,
+      'Live stasis ECG — click any cryo-pod to inspect',
     ];
     history = shipTelemetry.cryoVitalsHistory;
     minVal = -0.6;
     maxVal = 1.1;
-    unit = 'мВ';
+    unit = 'mV';
   } else if (channel === 'airlock') {
-    title = 'ШЛЮЗОВАЯ КАМЕРА №2';
-    badge = `${shipTelemetry.hullPressure.toFixed(1)} кПа`;
+    title = 'EVA AIRLOCK BAY #2';
+    badge = `${shipTelemetry.hullPressure.toFixed(1)} kPa`;
     liveLines = [
-      shipTelemetry.shutterOpen ? 'Бронезаслонка: ОТКРЫТА' : 'Бронезаслонка: ЗАКРЫТА',
-      `Давление камеры: ${shipTelemetry.hullPressure.toFixed(2)} кПа · Герметичность 100%`,
-      'Контроль давления и скафандров в реальном времени',
+      shipTelemetry.shutterOpen ? 'Blast Shutter: OPEN' : 'Blast Shutter: SEALED',
+      `Bay Pressure: ${shipTelemetry.hullPressure.toFixed(2)} kPa · Hull Seal 100%`,
+      'Real-time docking pressure & EVA suit monitoring',
     ];
     history = shipTelemetry.pressureHistory;
     minVal = 99;
     maxVal = 103;
-    unit = 'кПа';
+    unit = 'kPa';
   } else if (channel === 'orrery') {
     const sys = shipTelemetry.getCurrentOrrery();
-    title = 'ЗВЁЗДНЫЙ ПЛАНЕТАРИЙ';
-    badge = `${shipTelemetry.hyperFlux.toFixed(1)} ТВт`;
+    title = 'STELLAR ORRERY';
+    badge = `${shipTelemetry.hyperFlux.toFixed(1)} TW`;
     liveLines = [
       sys.name,
-      `${sys.info} · Сектор синхронизирован`,
-      'Нажмите на планетарий для смены звёздной системы',
+      `${sys.info} · Sector Synchronized`,
+      'Click the holographic orrery to cycle star systems',
     ];
     history = shipTelemetry.fluxHistory;
     minVal = 0;
     maxVal = 110;
-    unit = 'ТВт';
+    unit = 'TW';
   } else if (channel === 'deck' || channel === 'corridor') {
     badge = `${Math.round(shipTelemetry.reactorTemp)} K`;
     liveLines = [
-      `Реактор: ${shipTelemetry.reactorPower.toFixed(0)}% (${Math.round(shipTelemetry.reactorTemp)} K) · O₂: ${shipTelemetry.gardenO2.toFixed(1)}%`,
-      `Давление: ${shipTelemetry.hullPressure.toFixed(1)} кПа · Биокупол: ${shipTelemetry.gardenTemp.toFixed(1)} °C`,
-      staticLines[2] || 'Все 8 отсеков синхронизированы',
+      `Reactor: ${shipTelemetry.reactorPower.toFixed(0)}% (${Math.round(shipTelemetry.reactorTemp)} K) · O₂: ${shipTelemetry.gardenO2.toFixed(1)}%`,
+      `Pressure: ${shipTelemetry.hullPressure.toFixed(1)} kPa · Bio-Dome: ${shipTelemetry.gardenTemp.toFixed(1)} °C`,
+      staticLines[2] || 'All 9 compartments synchronized',
     ];
     history = shipTelemetry.powerHistory;
     minVal = 15;
@@ -1276,14 +1276,14 @@ export function drawLiveTelemetryScreen(
   } else if (graphMode === 'bars') {
     // Live multi-metric ship subsystem bar chart (real changing values!)
     const bars = [
-      { label: 'ЯДРО', pct: Math.min(1, shipTelemetry.reactorTemp / 9000), col: '#f59e0b' },
-      { label: 'МОЩН.', pct: Math.min(1, shipTelemetry.reactorPower / 130), col: activeAccent },
-      { label: 'ПОТОК', pct: Math.min(1, shipTelemetry.hyperFlux / 100), col: '#38bdf8' },
-      { label: 'ДАВЛ.', pct: Math.min(1, (shipTelemetry.hullPressure - 95) / 10), col: '#60a5fa' },
+      { label: 'CORE', pct: Math.min(1, shipTelemetry.reactorTemp / 9000), col: '#f59e0b' },
+      { label: 'PWR', pct: Math.min(1, shipTelemetry.reactorPower / 130), col: activeAccent },
+      { label: 'FLUX', pct: Math.min(1, shipTelemetry.hyperFlux / 100), col: '#38bdf8' },
+      { label: 'PRES', pct: Math.min(1, (shipTelemetry.hullPressure - 95) / 10), col: '#60a5fa' },
       { label: 'O₂', pct: Math.min(1, (shipTelemetry.gardenO2 - 18) / 8), col: '#34d399' },
-      { label: 'ВЛАЖН.', pct: Math.min(1, shipTelemetry.gardenHumidity / 100), col: '#22d3ee' },
-      { label: 'ТЕПЛО', pct: Math.min(1, shipTelemetry.galleyTemp / 100), col: '#fbbf24' },
-      { label: 'КРИО', pct: Math.min(1, (155 + shipTelemetry.cryoTemp) / 25), col: '#818cf8' },
+      { label: 'HUM', pct: Math.min(1, shipTelemetry.gardenHumidity / 100), col: '#22d3ee' },
+      { label: 'TEMP', pct: Math.min(1, shipTelemetry.galleyTemp / 100), col: '#fbbf24' },
+      { label: 'CRYO', pct: Math.min(1, (155 + shipTelemetry.cryoTemp) / 25), col: '#818cf8' },
     ];
     const barSlot = (gw - 48) / bars.length;
     bars.forEach((b, i) => {
@@ -1346,35 +1346,35 @@ export function drawLiveTelemetryScreen(
 }
 
 /**
- * Loads a photorealistic generated full-body portrait, applies edge-aware chroma-key & color despill
- * to produce a razor-sharp transparent cutout billboard with a crisp bottom nameplate.
+ * Loads a photorealistic 4-view turnaround sheet (Front, Right, Back, Left), slices each column,
+ * applies edge-aware chroma-key & despill, auto-centers each silhouette's tight bounding box so
+ * boots align flush on the exact same baseline across all 4 angles, and returns 4 Three.js textures.
  */
-export function createPhotorealisticCrewTexture(
+export function createDirectionalCrewTextures(
   photoUrl: string,
   chromaKey: 'green' | 'magenta',
+  viewCrops: [[number, number], [number, number], [number, number], [number, number]],
   name: string,
   role: string,
-  accentHex: string
-) {
-  const key = `photo_crew_${photoUrl}_${name}`;
-  if (textureCache.has(key)) return textureCache.get(key);
+  accentHex: string,
+  holoTint?: string
+): any[] {
+  const cacheKey = `photo_crew4_${photoUrl}_${name}_${holoTint || 'std'}`;
+  if (textureCache.has(cacheKey)) return textureCache.get(cacheKey);
 
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 768;
-  const ctx = canvas.getContext('2d')!;
-  ctx.clearRect(0, 0, 512, 768);
+  const W = 512;
+  const H = 768;
 
-  const drawNameplate = () => {
+  const drawNameplate = (ctx: CanvasRenderingContext2D) => {
     ctx.fillStyle = 'rgba(8, 13, 24, 0.9)';
-    drawRoundedPath(ctx, 56, 692, 400, 64, 12);
+    drawRoundedPath(ctx, 44, 692, 424, 64, 12);
     ctx.fill();
     ctx.strokeStyle = accentHex;
     ctx.lineWidth = 3.5;
     ctx.stroke();
 
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '700 25px "Chakra Petch", "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.font = '700 24px "Chakra Petch", "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(name, 256, 714);
@@ -1384,70 +1384,140 @@ export function createPhotorealisticCrewTexture(
     ctx.fillText(role, 256, 741);
   };
 
-  drawNameplate();
-  const tex = finalizeTexture(canvas, { clamp: true, isColor: true });
-  textureCache.set(key, tex);
+  // Pre-create 4 directional textures [0: Front, 1: Right, 2: Back, 3: Left]
+  const canvases: HTMLCanvasElement[] = [];
+  const textures: any[] = [];
+  for (let v = 0; v < 4; v++) {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d')!;
+    ctx.clearRect(0, 0, W, H);
+    drawNameplate(ctx);
+    canvases.push(canvas);
+    textures.push(finalizeTexture(canvas, { clamp: true, isColor: true }));
+  }
+  textureCache.set(cacheKey, textures);
+
+  // Parse optional subtle Holodeck tint color
+  let tintR = 0;
+  let tintG = 0;
+  let tintB = 0;
+  const hasTint = Boolean(holoTint && holoTint.startsWith('#') && holoTint.length === 7);
+  if (hasTint && holoTint) {
+    tintR = parseInt(holoTint.slice(1, 3), 16);
+    tintG = parseInt(holoTint.slice(3, 5), 16);
+    tintB = parseInt(holoTint.slice(5, 7), 16);
+  }
 
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.onload = () => {
-    const tmp = document.createElement('canvas');
-    tmp.width = 512;
-    tmp.height = 720;
-    const tctx = tmp.getContext('2d')!;
-    tctx.drawImage(img, 0, 0, 512, 720);
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
 
-    const imgData = tctx.getImageData(0, 0, 512, 720);
-    const d = imgData.data;
+    for (let v = 0; v < 4; v++) {
+      const [x0Frac, x1Frac] = viewCrops[v];
+      const sx = Math.max(0, Math.floor(iw * x0Frac));
+      const sw = Math.max(32, Math.min(iw - sx, Math.ceil(iw * (x1Frac - x0Frac))));
 
-    for (let i = 0; i < d.length; i += 4) {
-      const r = d[i];
-      const g = d[i + 1];
-      const b = d[i + 2];
+      // Render raw slice to an offscreen buffer preserving exact native aspect ratio
+      const sliceH = 720;
+      const sliceW = Math.max(64, Math.round((sw / ih) * sliceH));
+      const tmp = document.createElement('canvas');
+      tmp.width = sliceW;
+      tmp.height = sliceH;
+      const tctx = tmp.getContext('2d')!;
+      tctx.drawImage(img, sx, 0, sw, ih, 0, 0, sliceW, sliceH);
 
-      if (chromaKey === 'green') {
-        const maxRB = Math.max(r, b);
-        const excessG = g - maxRB;
-        if (excessG > 38 && g > 75) {
-          d[i + 3] = 0;
-        } else if (excessG > 14 && g > 60) {
-          const alpha = 1 - (excessG - 14) / 24;
-          d[i + 3] = Math.round(Math.max(0, Math.min(1, alpha)) * 255);
-          // Despill green fringe on soft edge pixels
-          d[i + 1] = Math.min(g, maxRB + 8);
-        } else if (excessG > 6) {
-          // Subtle inner rim despill
-          d[i + 1] = Math.min(g, maxRB + 10);
-        }
-      } else {
-        // Magenta chroma-key for botanist Kira (preserves olive jacket + green plant sprout 100%)
-        const minRB = Math.min(r, b);
-        const excessM = minRB - g;
-        if (excessM > 36 && r > 85 && b > 85) {
-          d[i + 3] = 0;
-        } else if (excessM > 14 && r > 70 && b > 70) {
-          const alpha = 1 - (excessM - 14) / 22;
-          d[i + 3] = Math.round(Math.max(0, Math.min(1, alpha)) * 255);
-          // Despill magenta fringe
-          const cap = g + 16;
-          d[i] = Math.min(r, cap);
-          d[i + 2] = Math.min(b, cap);
-        } else if (excessM > 8 && r > 90 && b > 90) {
-          d[i] = Math.min(r, g + 22);
-          d[i + 2] = Math.min(b, g + 22);
+      const imgData = tctx.getImageData(0, 0, sliceW, sliceH);
+      const d = imgData.data;
+
+      let minX = sliceW;
+      let maxX = 0;
+      let minY = sliceH;
+      let maxY = 0;
+
+      for (let py = 0; py < sliceH; py++) {
+        for (let px = 0; px < sliceW; px++) {
+          const i = (py * sliceW + px) * 4;
+          const r = d[i];
+          const g = d[i + 1];
+          const b = d[i + 2];
+          let alpha = 255;
+
+          if (chromaKey === 'green') {
+            const maxRB = Math.max(r, b);
+            const excessG = g - maxRB;
+            if (excessG > 38 && g > 75) {
+              alpha = 0;
+            } else if (excessG > 14 && g > 60) {
+              alpha = Math.round(Math.max(0, Math.min(1, 1 - (excessG - 14) / 24)) * 255);
+              d[i + 1] = Math.min(g, maxRB + 8);
+            } else if (excessG > 6) {
+              d[i + 1] = Math.min(g, maxRB + 10);
+            }
+          } else {
+            const minRB = Math.min(r, b);
+            const excessM = minRB - g;
+            if (excessM > 36 && r > 85 && b > 85) {
+              alpha = 0;
+            } else if (excessM > 14 && r > 70 && b > 70) {
+              alpha = Math.round(Math.max(0, Math.min(1, 1 - (excessM - 14) / 22)) * 255);
+              const cap = g + 16;
+              d[i] = Math.min(r, cap);
+              d[i + 2] = Math.min(b, cap);
+            } else if (excessM > 8 && r > 90 && b > 90) {
+              d[i] = Math.min(r, g + 22);
+              d[i + 2] = Math.min(b, g + 22);
+            }
+          }
+
+          d[i + 3] = alpha;
+
+          // Subtle Holodeck aura color-grading on fantasy projections
+          if (hasTint && alpha > 24) {
+            d[i] = Math.min(255, Math.round(d[i] * 0.88 + tintR * 0.14));
+            d[i + 1] = Math.min(255, Math.round(d[i + 1] * 0.88 + tintG * 0.14));
+            d[i + 2] = Math.min(255, Math.round(d[i + 2] * 0.88 + tintB * 0.14));
+          }
+
+          if (alpha > 120) {
+            if (px < minX) minX = px;
+            if (px > maxX) maxX = px;
+            if (py < minY) minY = py;
+            if (py > maxY) maxY = py;
+          }
         }
       }
-    }
 
-    tctx.putImageData(imgData, 0, 0);
-    ctx.clearRect(0, 0, 512, 768);
-    ctx.drawImage(tmp, 0, 0);
-    drawNameplate();
-    tex.needsUpdate = true;
+      tctx.putImageData(imgData, 0, 0);
+
+      const ctx = canvases[v].getContext('2d')!;
+      ctx.clearRect(0, 0, W, H);
+
+      if (maxX > minX && maxY > minY) {
+        const bw = maxX - minX + 1;
+        const bh = maxY - minY + 1;
+        // Uniform height (656px) and consistent foot baseline (y = 690) across all 4 angles!
+        const targetH = 656;
+        const scale = Math.min(targetH / bh, (W - 36) / bw);
+        const drawW = bw * scale;
+        const drawH = bh * scale;
+        const dx = Math.round((W - drawW) / 2);
+        const dy = Math.round(690 - drawH);
+        ctx.drawImage(tmp, minX, minY, bw, bh, dx, dy, drawW, drawH);
+      } else {
+        ctx.drawImage(tmp, 0, 0, W, 690);
+      }
+
+      drawNameplate(ctx);
+      textures[v].needsUpdate = true;
+    }
   };
   img.src = photoUrl;
 
-  return tex;
+  return textures;
 }
 
 /**
@@ -1572,5 +1642,347 @@ export function createZoneSignTexture(title: string, subtitle: string, accentHex
   textureCache.set(key, tex);
   return tex;
 }
+
+/**
+ * Iconic Star Trek Holodeck matte black chamber tile with luminous golden-yellow gridlines.
+ */
+export function getHolodeckGridTexture(repeatX = 12, repeatY = 12) {
+  const key = `holodeck_grid_${repeatX}_${repeatY}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#07080b';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle matte panel bevel sheen
+  const grad = ctx.createLinearGradient(0, 0, 512, 512);
+  grad.addColorStop(0, 'rgba(255, 255, 255, 0.03)');
+  grad.addColorStop(0.5, 'rgba(0, 0, 0, 0)');
+  grad.addColorStop(1, 'rgba(250, 204, 21, 0.035)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Secondary faint sub-grid lines
+  ctx.strokeStyle = 'rgba(234, 179, 8, 0.24)';
+  ctx.lineWidth = 2;
+  for (let i = 1; i < 4; i++) {
+    const p = i * 128;
+    ctx.beginPath();
+    ctx.moveTo(p, 0);
+    ctx.lineTo(p, 512);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, p);
+    ctx.lineTo(512, p);
+    ctx.stroke();
+  }
+
+  // Primary bright golden-yellow Star Trek Holodeck border lines with subtle glow
+  ctx.shadowColor = '#facc15';
+  ctx.shadowBlur = 12;
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 7;
+  ctx.strokeRect(3, 3, 506, 506);
+  ctx.shadowBlur = 0;
+
+  // Small intersection diamond markers
+  ctx.fillStyle = '#fef08a';
+  [
+    [0, 0],
+    [512, 0],
+    [0, 512],
+    [512, 512],
+    [256, 256],
+  ].forEach(([cx, cy]) => {
+    ctx.fillRect(cx - 5, cy - 5, 10, 10);
+  });
+
+  const tex = finalizeTexture(canvas, { repeatX, repeatY, isColor: true });
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Medieval ashlar stone block texture for Castle walls, towers, arches, and bridges.
+ */
+export function getCastleStoneTexture(repeatX = 4, repeatY = 4) {
+  const key = `castle_stone_${repeatX}_${repeatY}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(0, 0, 512, 512);
+
+  const rows = 8;
+  const rowH = 512 / rows;
+  let seed = 8831;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  for (let r = 0; r < rows; r++) {
+    const y = r * rowH;
+    const offset = (r % 2) * 64;
+    for (let c = -1; c < 5; c++) {
+      const x = c * 128 + offset;
+      const shade = 92 + Math.floor(rand() * 36);
+      const warm = Math.floor(rand() * 14);
+      ctx.fillStyle = `rgb(${shade + warm}, ${shade + Math.floor(warm * 0.7)}, ${shade - 4})`;
+      ctx.fillRect(x + 3, y + 3, 122, rowH - 6);
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 5, y + 5, 118, rowH - 10);
+    }
+  }
+
+  // Subtle stone weathering specks
+  for (let i = 0; i < 900; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(15,23,42,0.12)' : 'rgba(241,245,249,0.08)';
+    ctx.fillRect(rand() * 512, rand() * 512, 3, 3);
+  }
+
+  const tex = finalizeTexture(canvas, { repeatX, repeatY, isColor: true });
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Panoramic equirectangular sky dome texture for Holodeck Fantasy Realms.
+ */
+export function getFantasySkyTexture(mode: 'castle' | 'forest' | 'cavern') {
+  const key = `fantasy_sky_${mode}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  if (mode === 'castle') {
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0.0, '#1d4ed8');
+    grad.addColorStop(0.32, '#3b82f6');
+    grad.addColorStop(0.55, '#93c5fd');
+    grad.addColorStop(0.7, '#fef3c7');
+    grad.addColorStop(0.82, '#64748b');
+    grad.addColorStop(1.0, '#1e293b');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 512);
+
+    // Warm golden sun
+    const sunGrad = ctx.createRadialGradient(280, 185, 8, 280, 185, 110);
+    sunGrad.addColorStop(0, 'rgba(255, 251, 235, 1)');
+    sunGrad.addColorStop(0.3, 'rgba(254, 240, 138, 0.75)');
+    sunGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(140, 60, 280, 260);
+
+    // Soft sunlit clouds
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+    for (let i = 0; i < 24; i++) {
+      const cx = (i * 97 + 60) % 1024;
+      const cy = 120 + (i % 5) * 32;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 62 + (i % 3) * 24, 16 + (i % 2) * 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Distant mountain range silhouette near horizon
+    ctx.fillStyle = '#47607e';
+    ctx.beginPath();
+    ctx.moveTo(0, 355);
+    for (let x = 0; x <= 1024; x += 32) {
+      const peak = Math.abs(Math.sin(x * 0.015) * 44 + Math.cos(x * 0.032) * 22);
+      ctx.lineTo(x, 345 - peak);
+    }
+    ctx.lineTo(1024, 512);
+    ctx.lineTo(0, 512);
+    ctx.closePath();
+    ctx.fill();
+  } else if (mode === 'forest') {
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0.0, '#070b1e');
+    grad.addColorStop(0.28, '#132445');
+    grad.addColorStop(0.55, '#134e4a');
+    grad.addColorStop(0.74, '#0f2d2e');
+    grad.addColorStop(1.0, '#071417');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 512);
+
+    // Enchanted emerald-violet aurora ribbons
+    for (let b = 0; b < 3; b++) {
+      const aGrad = ctx.createLinearGradient(0, 80 + b * 40, 1024, 160 + b * 40);
+      aGrad.addColorStop(0, 'rgba(52, 211, 153, 0)');
+      aGrad.addColorStop(0.3, b % 2 === 0 ? 'rgba(52, 211, 153, 0.25)' : 'rgba(192, 132, 252, 0.24)');
+      aGrad.addColorStop(0.7, b % 2 === 0 ? 'rgba(45, 212, 191, 0.28)' : 'rgba(129, 140, 248, 0.22)');
+      aGrad.addColorStop(1, 'rgba(52, 211, 153, 0)');
+      ctx.strokeStyle = aGrad;
+      ctx.lineWidth = 36;
+      ctx.beginPath();
+      for (let x = 0; x <= 1024; x += 32) {
+        const y = 120 + b * 36 + Math.sin(x * 0.012 + b * 1.8) * 28;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    // Luminous full moon
+    const moonGrad = ctx.createRadialGradient(710, 145, 12, 710, 145, 86);
+    moonGrad.addColorStop(0, 'rgba(236, 254, 255, 0.96)');
+    moonGrad.addColorStop(0.35, 'rgba(165, 243, 252, 0.5)');
+    moonGrad.addColorStop(1, 'rgba(165, 243, 252, 0)');
+    ctx.fillStyle = moonGrad;
+    ctx.fillRect(610, 45, 200, 200);
+
+    // Twinkling stars
+    let seed = 9187;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    for (let i = 0; i < 420; i++) {
+      ctx.fillStyle = i % 5 === 0 ? '#a7f3d0' : '#f8fafc';
+      const r = 0.8 + rand() * 1.8;
+      ctx.beginPath();
+      ctx.arc(rand() * 1024, rand() * 310, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    // Volcanic dragon cavern backdrop
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0, '#090404');
+    grad.addColorStop(0.5, '#1e0b06');
+    grad.addColorStop(0.85, '#451206');
+    grad.addColorStop(1, '#7c2d12');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 512);
+  }
+
+  const tex = finalizeTexture(canvas, { isColor: true });
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Renders an LCARS / Star Trek inspired clickable Holodeck Computer Program button.
+ */
+export function createHolodeckButtonTexture(
+  title: string,
+  subtitle: string,
+  accentHex: string,
+  active = false,
+  hovered = false
+) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 768;
+  canvas.height = 176;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = active
+    ? 'rgba(30, 41, 59, 0.98)'
+    : hovered
+      ? 'rgba(22, 32, 50, 0.96)'
+      : 'rgba(8, 12, 22, 0.94)';
+  drawRoundedPath(ctx, 8, 8, 752, 160, 20);
+  ctx.fill();
+
+  ctx.strokeStyle = active || hovered ? '#ffffff' : accentHex;
+  ctx.lineWidth = active ? 7 : hovered ? 5.5 : 4;
+  ctx.stroke();
+
+  // Left LCARS accent bar
+  ctx.fillStyle = accentHex;
+  drawRoundedPath(ctx, 22, 26, 22, 124, 10);
+  ctx.fill();
+
+  ctx.fillStyle = active ? '#fef08a' : '#f8fafc';
+  ctx.font = '700 38px "Chakra Petch", "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(title, 66, 68);
+
+  ctx.fillStyle = active ? '#ffffff' : '#cbd5e1';
+  ctx.font = '500 25px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(active ? '● ACTIVE PROGRAM' : subtitle, 66, 124);
+
+  return finalizeTexture(canvas, { clamp: true, isColor: true });
+}
+
+/**
+ * Renders the Holodeck Computer Terminal Header banner.
+ */
+export function createHolodeckHeaderTexture(activeTitle: string, accentHex: string) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 768;
+  canvas.height = 200;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#070b14';
+  ctx.fillRect(0, 0, 768, 200);
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 7;
+  ctx.strokeRect(8, 8, 752, 184);
+
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(28, 28, 712, 8);
+
+  ctx.fillStyle = '#fef08a';
+  ctx.font = '700 38px "Chakra Petch", "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('HOLODECK COMPUTER · AURORA-9', 384, 78);
+
+  ctx.fillStyle = accentHex;
+  ctx.font = '600 28px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(`Active Simulation: ${activeTitle}`, 384, 138);
+
+  return finalizeTexture(canvas, { clamp: true, isColor: true });
+}
+
+/**
+ * Renders an ornate Cyrillic fantasy archway signboard for inter-realm portals.
+ */
+export function createPortalBannerTexture(title: string, subtitle: string, accentHex: string) {
+  const key = `portal_banner_${title}_${subtitle}_${accentHex}`;
+  if (textureCache.has(key)) return textureCache.get(key);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 768;
+  canvas.height = 220;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = 'rgba(10, 12, 22, 0.94)';
+  drawRoundedPath(ctx, 10, 10, 748, 200, 22);
+  ctx.fill();
+  ctx.strokeStyle = accentHex;
+  ctx.lineWidth = 8;
+  ctx.stroke();
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 44px "Chakra Petch", "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(title, 384, 84);
+
+  ctx.fillStyle = accentHex;
+  ctx.font = '600 28px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(subtitle, 384, 148);
+
+  const tex = finalizeTexture(canvas, { clamp: true, isColor: true });
+  textureCache.set(key, tex);
+  return tex;
+}
+
 
 

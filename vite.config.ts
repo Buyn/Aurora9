@@ -36,6 +36,7 @@ export default defineConfig(() => {
           airlock: path.resolve(__dirname, 'airlock.html'),
           hydroponics: path.resolve(__dirname, 'hydroponics.html'),
           lounge: path.resolve(__dirname, 'lounge.html'),
+          holodeck: path.resolve(__dirname, 'holodeck.html'),
         },
       },
     },

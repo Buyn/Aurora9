@@ -1,7 +1,11 @@
 import {
+  HOLODECK_PROGRAMS,
   ROOMS,
+  getActiveHolodeckProgram,
+  getHolodeckHeight,
   getHydroponicsHeight,
   getRoomFloorHeight,
+  type HolodeckProgramId,
   type RoomId,
   type SpawnPoint,
 } from '../ship/rooms';
@@ -10,6 +14,7 @@ export const ROOM_FOG: Record<RoomId, { color: string; density: number }> = {
   bridge: { color: '#060b14', density: 0.012 },
   corridor: { color: '#060c17', density: 0.022 },
   hydroponics: { color: '#0a1c17', density: 0.008 },
+  holodeck: { color: '#050608', density: 0.008 },
   observatory: { color: '#050812', density: 0.008 },
   lounge: { color: '#14100b', density: 0.014 },
   cryobay: { color: '#06111c', density: 0.022 },
@@ -27,15 +32,15 @@ function buildRigMarkup(roomId: RoomId, spawn: SpawnPoint): string {
       quest-teleport="roomId: ${roomId};">
       <a-camera position="0 1.6 0" fov="74" look-controls="pointerLockEnabled: false" wasd-controls="enabled: false">
         <a-entity vr-fader></a-entity>
-        <a-entity cursor="fuse: false; rayOrigin: mouse" raycaster="objects: .clickable; far: 42"></a-entity>
+        <a-entity cursor="fuse: false; rayOrigin: mouse" raycaster="objects: .clickable; far: 65"></a-entity>
       </a-camera>
       <a-entity id="leftHand"
         laser-controls="hand: left"
-        raycaster="objects: .clickable; far: 36; lineColor: ${accentHex}; lineOpacity: 0.78">
+        raycaster="objects: .clickable; far: 55; lineColor: ${accentHex}; lineOpacity: 0.78">
       </a-entity>
       <a-entity id="rightHand"
         laser-controls="hand: right"
-        raycaster="objects: .clickable; far: 36; lineColor: ${accentHex}; lineOpacity: 0.78">
+        raycaster="objects: .clickable; far: 55; lineColor: ${accentHex}; lineOpacity: 0.78">
       </a-entity>
     </a-entity>
   `;
@@ -75,21 +80,17 @@ function buildBridgeRoom(): string {
     <a-box position="6.1 2.2 0.5" width="0.28" height="4.4" depth="11.2"
       procedural-material="kind: hull-dark; repeatX: 4; repeatY: 2; metalness: 0.6; roughness: 0.44"></a-box>
 
-    <!-- Forward Panoramic Viewport Frame (z = -5.0) -->
-    <a-box position="0 0.52 -5.0" width="12.4" height="1.04" depth="0.46"
-      procedural-material="kind: hull-dark; repeatX: 4; repeatY: 1; metalness: 0.68; roughness: 0.36"></a-box>
-    <a-box position="0 4.02 -5.0" width="12.4" height="0.78" depth="0.46"
-      procedural-material="kind: hull-dark; repeatX: 4; repeatY: 1; metalness: 0.68; roughness: 0.36"></a-box>
-    <a-box position="-5.6 2.35 -5.0" width="1.1" height="2.7" depth="0.42"
-      material="color: #182334; metalness: 0.78; roughness: 0.32"></a-box>
-    <a-box position="5.6 2.35 -5.0" width="1.1" height="2.7" depth="0.42"
-      material="color: #182334; metalness: 0.78; roughness: 0.32"></a-box>
-    <a-box position="-2.3 2.35 -4.98" width="0.16" height="2.7" depth="0.24"
-      material="color: #1e2c40; metalness: 0.82; roughness: 0.28"></a-box>
-    <a-box position="2.3 2.35 -4.98" width="0.16" height="2.7" depth="0.24"
-      material="color: #1e2c40; metalness: 0.82; roughness: 0.28"></a-box>
-    <a-plane position="0 2.35 -4.96" width="10.2" height="2.65"
-      material="color: #7dd3fc; opacity: 0.08; transparent: true; roughness: 0.1; metalness: 0.2; depthWrite: false"></a-plane>
+    <!-- Full-Wall Floor-to-Ceiling Panoramic Bridge Viewport (z = -5.0, Razor-Slim Perimeter Frame Only) -->
+    <a-box position="0 0.07 -5.0" width="12.4" height="0.14" depth="0.34"
+      material="color: #162233; metalness: 0.82; roughness: 0.28"></a-box>
+    <a-box position="0 4.33 -5.0" width="12.4" height="0.14" depth="0.34"
+      material="color: #162233; metalness: 0.82; roughness: 0.28"></a-box>
+    <a-box position="-6.04 2.2 -5.0" width="0.16" height="4.4" depth="0.34"
+      material="color: #162233; metalness: 0.82; roughness: 0.28"></a-box>
+    <a-box position="6.04 2.2 -5.0" width="0.16" height="4.4" depth="0.34"
+      material="color: #162233; metalness: 0.82; roughness: 0.28"></a-box>
+    <a-plane position="0 2.2 -4.96" width="11.96" height="4.14"
+      material="color: #7dd3fc; opacity: 0.06; transparent: true; roughness: 0.08; metalness: 0.18; depthWrite: false"></a-plane>
 
     <!-- Structural Hull Rib Arches -->
     <a-entity position="0 0 -3.2" hull-rib-arch="width: 11.8; height: 4.35; accent: #38bdf8"></a-entity>
@@ -99,16 +100,16 @@ function buildBridgeRoom(): string {
     <!-- Hero Centerpiece: Curved Helm Console with Live Real-Time Raised Monitors + Hyperjump Switch -->
     <a-entity position="0 0 -2.1" helm-console></a-entity>
     <a-entity position="0 0.94 -1.78" rotation="-34 0 0"
-      ship-switch="event: ship-hyperjump; label: ГИПЕРПРЫЖОК; accent: #38bdf8"></a-entity>
+      ship-switch="event: ship-hyperjump; label: HYPERJUMP; accent: #38bdf8"></a-entity>
 
     <!-- Port & Starboard Live Real-Time Telemetry Wall Displays -->
     <a-entity position="-5.9 1.9 -1.65" rotation="0 90 0"
-      console-display="channel: nav; title: КУРС И НАВИГАЦИЯ; accent: #38bdf8; graph: orbit; width: 2.2; height: 1.35"></a-entity>
+      console-display="channel: nav; title: COURSE & NAVIGATION; accent: #38bdf8; graph: orbit; width: 2.2; height: 1.35"></a-entity>
     <a-entity position="5.9 1.9 -1.65" rotation="0 -90 0"
-      console-display="channel: deck; title: ТЕЛЕМЕТРИЯ ПАЛУБЫ; line3: 8 отсеков · Биокупол 780 м²; accent: #f59e0b; graph: bars; width: 2.2; height: 1.35"></a-entity>
+      console-display="channel: deck; title: DECK TELEMETRY; line3: 9 Bays · Bio-Dome 780 m² · Holodeck; accent: #f59e0b; graph: bars; width: 2.2; height: 1.35"></a-entity>
 
-    <!-- Photorealistic Captain Crew Member with Interactive 3D Branching Dialogue -->
-    <a-entity position="-2.45 0 1.25" crew-sprite="profileId: anna"></a-entity>
+    <!-- First Officer (XO) Scarlett Ripley — 4-Directional Camera-Relative Billboard (Player is the Captain!) -->
+    <a-entity position="-2.45 0 1.25" crew-sprite="profileId: scarlett; facing: 45"></a-entity>
 
     <!-- Bulkhead Portal Doors (Proximity Required) -->
     <a-entity position="0 0 5.65" rotation="0 180 0"
@@ -172,17 +173,9 @@ function buildCorridorRoom(): string {
     <a-box position="3.35 2.1 0" width="0.28" height="4.2" depth="16.4"
       procedural-material="kind: hull-dark; repeatX: 7; repeatY: 2"></a-box>
 
-    <!-- Port Wall with Central Space Observation Window (z = -2.0 .. +2.0) & Solid Door Sections -->
-    <a-box position="-3.35 2.1 -5.1" width="0.28" height="4.2" depth="6.2"
-      procedural-material="kind: hull-dark; repeatX: 3; repeatY: 2"></a-box>
-    <a-box position="-3.35 2.1 5.1" width="0.28" height="4.2" depth="6.2"
-      procedural-material="kind: hull-dark; repeatX: 3; repeatY: 2"></a-box>
-    <a-box position="-3.35 0.55 0" width="0.4" height="1.1" depth="4.0"
-      material="color: #182334; metalness: 0.72; roughness: 0.35"></a-box>
-    <a-box position="-3.35 3.65 0" width="0.4" height="1.1" depth="4.0"
-      material="color: #182334; metalness: 0.72; roughness: 0.35"></a-box>
-    <a-plane position="-3.3 2.1 0" rotation="0 90 0" width="3.9" height="2.1"
-      material="color: #93c5fd; opacity: 0.1; transparent: true; depthWrite: false"></a-plane>
+    <!-- Port Bulkhead Wall (Hosts Hydroponics, Holodeck & Airlock Doors) -->
+    <a-box position="-3.35 2.1 0" width="0.28" height="4.2" depth="16.4"
+      procedural-material="kind: hull-dark; repeatX: 7; repeatY: 2"></a-box>
 
     <!-- Structural Vaulted Hull Arches (Cleanly clear of all doors and screens) -->
     <a-entity position="0 0 -6.35" hull-rib-arch="width: 6.4; height: 4.15; accent: #60a5fa"></a-entity>
@@ -192,19 +185,21 @@ function buildCorridorRoom(): string {
 
     <!-- Live Real-Time Corridor Telemetry & Deck Directory Screen -->
     <a-entity position="3.12 1.85 -1.95" rotation="0 -90 0"
-      console-display="channel: corridor; title: СХЕМА ПАЛУБЫ №1; line3: Левый борт: Биокупол и Шлюз · Правый: Обсерватория, Камбуз, Криоотсек; accent: #60a5fa; graph: bars; width: 1.24; height: 0.88"></a-entity>
+      console-display="channel: corridor; title: DECK #1 DIRECTORY; line3: Port: Bio-Dome, Holodeck, Airlock · Starboard: Observatory, Lounge, Cryobay; accent: #60a5fa; graph: bars; width: 1.24; height: 0.88"></a-entity>
 
     <!-- Low-Poly Patrolling Corridor Service Drone -->
     <a-entity position="0 1.65 0"
-      ship-drone="name: Дрон «Искра-4»; accent: #60a5fa; patrolAxis: z; patrolRange: 4.6; height: 1.68; greeting: Бип-бип! Все 8 отсеков «Авроры-9» герметичны. Загляните в новый огромный биокупол!"></a-entity>
+      ship-drone="name: Drone Spark-4; accent: #60a5fa; patrolAxis: z; patrolRange: 4.6; height: 1.68; greeting: Beep-beep! Welcome aboard, Captain! All 9 bays of Aurora-9 are sealed, and the Holodeck is open to port!"></a-entity>
 
-    <!-- All 7 Bulkhead Door Portals (Proximity Required) -->
+    <!-- All 8 Bulkhead Door Portals (Proximity Required) -->
     <a-entity position="0 0 -7.8" rotation="0 0 0"
       bulkhead-portal="target: bridge; from: corridor; accent: #38bdf8"></a-entity>
     <a-entity position="0 0 7.8" rotation="0 180 0"
       bulkhead-portal="target: engineering; from: corridor; accent: #f59e0b"></a-entity>
     <a-entity position="-3.12 0 -4.4" rotation="0 90 0"
       bulkhead-portal="target: hydroponics; from: corridor; accent: #34d399"></a-entity>
+    <a-entity position="-3.12 0 0" rotation="0 90 0"
+      bulkhead-portal="target: holodeck; from: corridor; accent: #facc15"></a-entity>
     <a-entity position="-3.12 0 4.4" rotation="0 90 0"
       bulkhead-portal="target: airlock; from: corridor; accent: #fb923c"></a-entity>
     <a-entity position="3.12 0 -4.4" rotation="0 -90 0"
@@ -217,6 +212,7 @@ function buildCorridorRoom(): string {
     <!-- Suggested Threshold Teleport Pads -->
     <a-entity position="0 0 -6.1" teleport-pad="accent: #38bdf8"></a-entity>
     <a-entity position="0 0 -4.4" teleport-pad="accent: #34d399"></a-entity>
+    <a-entity position="-1.35 0 0" teleport-pad="accent: #facc15"></a-entity>
     <a-entity position="1.35 0 0" teleport-pad="accent: #fbbf24"></a-entity>
     <a-entity position="0 0 4.4" teleport-pad="accent: #22d3ee"></a-entity>
     <a-entity position="0 0 6.1" teleport-pad="accent: #f59e0b"></a-entity>
@@ -229,7 +225,7 @@ function buildHydroponicsRoom(): string {
 
   // Forest Zone (North-West) + Hilltop & Park Perimeter Trees
   const trees: Array<{ x: number; z: number; scale: number; tint: string }> = [
-    // Deep Forest Grove (Зона леса)
+    // Deep Forest Grove
     { x: -12.4, z: -10.2, scale: 1.75, tint: '#15803d' },
     { x: -9.8, z: -9.4, scale: 1.55, tint: '#16a34a' },
     { x: -6.4, z: -10.4, scale: 1.65, tint: '#22c55e' },
@@ -311,17 +307,17 @@ function buildHydroponicsRoom(): string {
     <a-plane position="0 10.48 0" rotation="90 0 0" width="29.4" height="25.6"
       material="color: #a7f3d0; opacity: 0.11; transparent: true; depthWrite: false"></a-plane>
 
-    <!-- ZONE 1: Зона воды — Large Animated Lagoon, Lily Pads, Fountain & Walkable Wooden Footbridge -->
+    <!-- ZONE 1: Water Zone — Large Animated Lagoon, Lily Pads, Fountain & Walkable Wooden Footbridge -->
     <a-entity garden-lagoon teleport-floor></a-entity>
 
-    <!-- ZONE 2: Зона полей и гидропоники — Golden Meadow, Wildflowers & 5 Hydroponic Grow Towers -->
+    <!-- ZONE 2: Meadow & Hydroponics Zone — Golden Meadow, Wildflowers & 5 Hydroponic Grow Towers -->
     <a-entity garden-meadow-patch></a-entity>
     ${towerMarkup}
 
-    <!-- ZONE 3: Зона леса — 16 Sculpted Multi-Tone Trees Placed Flush on Terrain -->
+    <!-- ZONE 3: Forest Zone — 16 Sculpted Multi-Tone Trees Placed Flush on Terrain -->
     ${treeMarkup}
 
-    <!-- ZONE 4: Зона холмов — Scenic Summit Overlook Bench (y = +2.65m!) with Seated Teleport Pads -->
+    <!-- ZONE 4: Hills Zone — Scenic Summit Overlook Bench (y = +2.65m!) with Seated Teleport Pads -->
     <a-entity position="-8.4 ${hilltopY.toFixed(2)} 7.0" rotation="0 132 0">
       <a-box position="0 0.36 0" width="2.4" height="0.1" depth="0.62"
         material="color: #7c5233; roughness: 0.72; metalness: 0.08"></a-box>
@@ -351,27 +347,27 @@ function buildHydroponicsRoom(): string {
 
     <!-- Park Zone Wayfinding Signposts Placed Flush on Terrain -->
     <a-entity position="${pt(-3.2, -3.2)}" rotation="0 42 0"
-      garden-signpost="title: ЗОНА ЛЕСА; subtitle: Тенистая роща и мхи; accent: #22c55e"></a-entity>
+      garden-signpost="title: FOREST ZONE; subtitle: Shaded grove & emerald moss; accent: #22c55e"></a-entity>
     <a-entity position="${pt(5.8, -4.4)}" rotation="0 -28 0"
-      garden-signpost="title: ЗОНА ПОЛЕЙ; subtitle: Луга, цветы и гидропоника; accent: #eab308"></a-entity>
+      garden-signpost="title: MEADOW ZONE; subtitle: Wildflowers & hydro towers; accent: #eab308"></a-entity>
     <a-entity position="${pt(8.2, 2.2)}" rotation="0 -55 0"
-      garden-signpost="title: ЗОНА ВОДЫ; subtitle: Лагуна и деревянный мост; accent: #38bdf8"></a-entity>
+      garden-signpost="title: WATER ZONE; subtitle: Lagoon & wooden footbridge; accent: #38bdf8"></a-entity>
     <a-entity position="${pt(-3.6, 5.2)}" rotation="0 52 0"
-      garden-signpost="title: ЗОНА ХОЛМОВ; subtitle: Смотровая вершина +2.7 м; accent: #34d399"></a-entity>
+      garden-signpost="title: HILLS ZONE; subtitle: Summit overlook +2.7 m; accent: #34d399"></a-entity>
 
     <!-- Gentle Golden Fireflies Drifting Across All 4 Zones -->
     <a-entity garden-fireflies="count: 95; spreadX: 25; spreadZ: 21"></a-entity>
 
     <!-- Live Real-Time Climate Telemetry Display & Light Mode Switch on East Arrival Terrace -->
     <a-entity id="gardenClimateScreen" position="14.62 2.25 0" rotation="0 -90 0"
-      console-display="channel: garden; title: БИОКУПОЛ · КЛИМАТ-КОНТРОЛЬ; accent: #34d399; graph: wave; width: 2.2; height: 1.32"></a-entity>
+      console-display="channel: garden; title: BIO-DOME · CLIMATE CONTROL; accent: #34d399; graph: wave; width: 2.2; height: 1.32"></a-entity>
     <a-entity position="14.56 1.25 0" rotation="0 -90 0"
-      ship-switch="event: ship-cycle-garden; label: РЕЖИМ СВЕТА; accent: #34d399"></a-entity>
+      ship-switch="event: ship-cycle-garden; label: LIGHT MODE; accent: #34d399"></a-entity>
 
-    <!-- Photorealistic Botanist Kira Savelyeva (With Interactive 3D Branching Dialogue) & Hover Drone -->
-    <a-entity position="${pt(8.6, -0.7)}" crew-sprite="profileId: kira"></a-entity>
+    <!-- Chief Botanist Zendaya Granger (4-Directional Billboard) & Hover Drone -->
+    <a-entity position="${pt(8.6, -0.7)}" crew-sprite="profileId: zendaya; facing: -65"></a-entity>
     <a-entity position="3.4 2.4 4.4"
-      ship-drone="name: Дрон «Флора»; accent: #34d399; patrolAxis: circle; patrolRange: 4.8; height: 2.6; greeting: Опыление во всех 4 зонах биокупола завершено! Попробуйте подняться на холмы!"></a-entity>
+      ship-drone="name: Drone Flora; accent: #34d399; patrolAxis: circle; patrolRange: 4.8; height: 2.6; greeting: Pollination across all 4 Bio-Dome zones is complete, Captain! Try teleporting up to the summit!"></a-entity>
 
     <!-- East Wall Bulkhead Portals to Bridge & Corridor -->
     <a-entity position="14.68 0 -3.2" rotation="0 -90 0"
@@ -476,10 +472,10 @@ function buildObservatoryRoom(): string {
 
     <!-- Live Real-Time Observatory Diagnostic Display Mounted Between West Doors -->
     <a-entity id="orreryScreen" position="-4.94 1.85 0.2" rotation="0 90 0"
-      console-display="channel: orrery; title: ЗВЁЗДНЫЙ ПЛАНЕТАРИЙ; accent: #818cf8; graph: orbit; width: 1.55; height: 1.0"></a-entity>
+      console-display="channel: orrery; title: STELLAR ORRERY; accent: #818cf8; graph: orbit; width: 1.55; height: 1.0"></a-entity>
 
-    <!-- Photorealistic Astrophysicist Elena Morozova with Interactive Branching Dialogue -->
-    <a-entity position="-1.75 0 2.35" crew-sprite="profileId: elena"></a-entity>
+    <!-- Chief Astrophysicist Margot Organa (4-Directional Billboard) -->
+    <a-entity position="-1.75 0 2.35" crew-sprite="profileId: margot; facing: 60"></a-entity>
 
     <!-- Bulkhead Portals Cleanly Mounted on Straight West Hull Wall -->
     <a-entity position="-4.94 0 -2.0" rotation="0 90 0"
@@ -547,9 +543,9 @@ function buildLoungeRoom(): string {
         teleport-pad="accent: #fbbf24; seat: true; seatOffsetY: -0.18; radius: 0.21; snapRadius: 0.75; useFaceYaw: true"></a-entity>
     </a-entity>
     <a-entity id="galleyMenuScreen" position="0.5 2.42 -5.34"
-      console-display="channel: galley; title: КАМБУЗ · СИНТЕЗАТОР; accent: #fbbf24; graph: bars; width: 2.2; height: 1.2"></a-entity>
+      console-display="channel: galley; title: GALLEY · SYNTHESIZER; accent: #fbbf24; graph: bars; width: 2.2; height: 1.2"></a-entity>
     <a-entity position="0.5 1.12 -3.55" rotation="-24 0 0"
-      ship-switch="event: ship-brew-drink; label: НОВЫЙ НАПИТОК; accent: #fbbf24"></a-entity>
+      ship-switch="event: ship-brew-drink; label: BREW DRINK; accent: #fbbf24"></a-entity>
 
     <!-- Two Cozy Social Lounge Booths & Tables with Seated Magnetic Teleport Pads (Sofa Left/Right + Armchair) -->
     <a-entity position="1.9 0 0.3" rotation="0 -25 0" lounge-booth>
@@ -572,9 +568,9 @@ function buildLoungeRoom(): string {
     <!-- Decorative Corner Potted Tree From Hydroponics -->
     <a-entity position="4.55 0 -4.35" garden-tree="scale: 0.56; tint: #22c55e"></a-entity>
 
-    <!-- Photorealistic Crew Members Socializing in the Lounge (Interactive 3D Branching Dialogues!) -->
-    <a-entity position="-2.05 0 -3.2" crew-sprite="profileId: maksim"></a-entity>
-    <a-entity position="-0.15 0 1.35" crew-sprite="profileId: maria"></a-entity>
+    <!-- Head Culinary Officer Audrey Everdeen & Chief Medical Officer Natalie Arwen (4-Directional Billboards) -->
+    <a-entity position="-2.05 0 -3.2" crew-sprite="profileId: audrey; facing: 20"></a-entity>
+    <a-entity position="-0.15 0 1.35" crew-sprite="profileId: natalie; facing: -35"></a-entity>
 
     <!-- Bulkhead Portals to Corridor & Cryobay -->
     <a-entity position="-5.5 0 -0.6" rotation="0 90 0"
@@ -621,30 +617,30 @@ function buildCryobayRoom(): string {
     <a-entity position="0.4 0 0" rotation="0 90 0" hull-rib-arch="width: 10.8; height: 4.25; accent: #22d3ee"></a-entity>
     <a-entity position="3.6 0 0" rotation="0 90 0" hull-rib-arch="width: 10.8; height: 4.25; accent: #22d3ee"></a-entity>
 
-    <!-- 6 Interactive Crew Stasis Cryo-Pods -->
+    <!-- 6 Interactive Crew Stasis Cryo-Pods (Reserve Shift Officers — No Captain Pod!) -->
     <a-entity position="-2.2 0 -3.4" rotation="0 0 0"
-      cryo-pod="crewName: А. Волкова; role: Командир экспедиции; temp: -141.8 °C · Пульс 4 уд/мин"></a-entity>
+      cryo-pod="crewName: S. Ripley; role: First Officer (XO); temp: -141.8 °C · 4 BPM"></a-entity>
     <a-entity position="0.6 0 -3.4" rotation="0 0 0"
-      cryo-pod="crewName: К. Савельева; role: Главный ботаник; temp: -142.3 °C · Пульс 5 уд/мин"></a-entity>
+      cryo-pod="crewName: Z. Granger; role: Chief Botanist; temp: -142.3 °C · 5 BPM"></a-entity>
     <a-entity position="3.4 0 -3.4" rotation="0 0 0"
-      cryo-pod="crewName: Е. Морозова; role: Астрофизик; temp: -142.1 °C · Пульс 4 уд/мин"></a-entity>
+      cryo-pod="crewName: M. Organa; role: Chief Astrophysicist; temp: -142.1 °C · 4 BPM"></a-entity>
 
     <a-entity position="-2.2 0 3.4" rotation="0 180 0"
-      cryo-pod="crewName: И. Громов; role: Главный инженер; temp: -141.9 °C · Пульс 5 уд/мин"></a-entity>
+      cryo-pod="crewName: G. Croft; role: Chief Engineer; temp: -141.9 °C · 5 BPM"></a-entity>
     <a-entity position="0.6 0 3.4" rotation="0 180 0"
-      cryo-pod="crewName: М. Лебедева; role: Бортовой врач; temp: -142.6 °C · Пульс 4 уд/мин"></a-entity>
+      cryo-pod="crewName: N. Arwen; role: Chief Medical Officer; temp: -142.6 °C · 4 BPM"></a-entity>
     <a-entity position="3.4 0 3.4" rotation="0 180 0"
-      cryo-pod="crewName: М. Белов; role: Шеф-повар камбуза; temp: -142.0 °C · Пульс 4 уд/мин"></a-entity>
+      cryo-pod="crewName: A. Everdeen; role: Head Culinary Officer; temp: -142.0 °C · 4 BPM"></a-entity>
 
     <!-- Medical Monitoring Hover Drone -->
     <a-entity position="0.6 1.72 0"
-      ship-drone="name: Мед-дрон «Пульс»; accent: #22d3ee; patrolAxis: x; patrolRange: 2.6; height: 1.72; greeting: Все 6 стазис-капсул в норме. Нажмите на любую капсулу — на экране справа видна живая ЭКГ!"></a-entity>
+      ship-drone="name: Med-Drone Pulse; accent: #22d3ee; patrolAxis: x; patrolRange: 2.6; height: 1.72; greeting: All 6 crew stasis pods are nominal, Captain. Click any pod to inspect live ECG vitals on the monitor!"></a-entity>
 
     <!-- East End Live Real-Time Biometric ECG Diagnostic Console -->
     <a-box position="5.35 0.55 0" width="0.85" height="1.1" depth="2.3"
       material="color: #1c2b3d; metalness: 0.65; roughness: 0.38"></a-box>
     <a-entity id="cryoDiagnosticScreen" position="5.78 1.95 0" rotation="0 -90 0"
-      console-display="channel: cryo; title: СТАЗИС-МОНИТОР ЭКИПАЖА; accent: #22d3ee; graph: vitals; width: 2.35; height: 1.45"></a-entity>
+      console-display="channel: cryo; title: CREW STASIS MONITOR; accent: #22d3ee; graph: vitals; width: 2.35; height: 1.45"></a-entity>
 
     <!-- West & North-West Bulkhead Portals (Corridor & Lounge) -->
     <a-entity position="-5.82 0 0" rotation="0 90 0"
@@ -721,9 +717,9 @@ function buildAirlockRoom(): string {
 
     <!-- Live Real-Time Pressure Display & Interactive Shutter Switch -->
     <a-entity id="airlockStatusScreen" position="3.6 2.15 -5.05"
-      console-display="channel: airlock; title: ШЛЮЗОВАЯ КАМЕРА №2; accent: #fb923c; graph: wave; width: 1.75; height: 1.1"></a-entity>
+      console-display="channel: airlock; title: EVA AIRLOCK BAY #2; accent: #fb923c; graph: wave; width: 1.75; height: 1.1"></a-entity>
     <a-entity position="3.6 1.25 -5.02"
-      ship-switch="event: ship-toggle-shutter; label: ЗАСЛОНКА ШЛЮЗА; accent: #fb923c"></a-entity>
+      ship-switch="event: ship-toggle-shutter; label: BLAST SHUTTER; accent: #fb923c"></a-entity>
 
     <!-- Port Wall EVA Spacesuit Lockers -->
     <a-entity position="-4.95 0 -1.5" rotation="0 90 0"
@@ -733,7 +729,7 @@ function buildAirlockRoom(): string {
 
     <!-- Low-Poly EVA Technical Hover Drone -->
     <a-entity position="-2.2 1.68 -1.2"
-      ship-drone="name: Тех-дрон «Шлюз-2»; accent: #fb923c; patrolAxis: z; patrolRange: 2.0; height: 1.68; greeting: Скафандры проверены! Нажмите кнопку справа, чтобы открыть внешнюю бронезаслонку."></a-entity>
+      ship-drone="name: Tech-Drone Airlock-2; accent: #fb923c; patrolAxis: z; patrolRange: 2.0; height: 1.68; greeting: EVA spacesuits verified, Captain! Press the switch on the right to open the exterior blast shutter."></a-entity>
 
     <!-- Bulkhead Portals -->
     <a-entity position="5.32 0 -1.6" rotation="0 -90 0"
@@ -802,12 +798,12 @@ function buildEngineeringRoom(): string {
     <a-box position="0 0.55 -3.1" width="1.95" height="1.1" depth="0.72"
       material="color: #1c2431; metalness: 0.78; roughness: 0.32"></a-box>
     <a-entity id="reactorStatusScreen" position="0 1.76 -2.92" rotation="0 180 0"
-      console-display="channel: reactor; title: ТЕРМОЯДЕРНЫЙ РЕАКТОР; accent: #0ea5e9; graph: wave; width: 1.8; height: 1.05"></a-entity>
+      console-display="channel: reactor; title: FUSION REACTOR CORE; accent: #0ea5e9; graph: wave; width: 1.8; height: 1.05"></a-entity>
     <a-entity position="0 0.96 -3.54" rotation="-22 180 0"
-      ship-switch="event: ship-cycle-reactor; label: РЕЖИМ РЕАКТОРА; accent: #f59e0b"></a-entity>
+      ship-switch="event: ship-cycle-reactor; label: REACTOR MODE; accent: #f59e0b"></a-entity>
 
-    <!-- Photorealistic Chief Engineer Igor Gromov with Interactive Branching Dialogue -->
-    <a-entity position="2.95 0 -2.75" crew-sprite="profileId: igor"></a-entity>
+    <!-- Chief Engineer Gal Croft (4-Directional Billboard) -->
+    <a-entity position="2.95 0 -2.75" crew-sprite="profileId: gal; facing: -45"></a-entity>
 
     <!-- Bulkhead Portals -->
     <a-entity position="0 0 -6.28" rotation="0 0 0"
@@ -822,7 +818,359 @@ function buildEngineeringRoom(): string {
   `;
 }
 
-export function buildRoomContentMarkup(roomId: RoomId): string {
+export function buildHolodeckRoom(program: HolodeckProgramId = getActiveHolodeckProgram()): string {
+  const hPt = (prog: HolodeckProgramId, x: number, z: number, dy = 0) =>
+    `${x} ${(getHolodeckHeight(prog, x, z) + dy).toFixed(2)} ${z}`;
+
+  // 1. DEFAULT STAR TREK WIREFRAME GRID CHAMBER (when no simulation program is active)
+  if (program === 'grid') {
+    return `
+      <a-sky color="#040507"></a-sky>
+
+      <!-- Crisp Star Trek Holodeck Grid Lighting -->
+      <a-entity light="type: hemisphere; color: #fef3c7; groundColor: #14120c; intensity: 0.92"></a-entity>
+      <a-entity light="type: directional; color: #fde68a; intensity: 0.72" position="4 7 2"></a-entity>
+      <a-entity light="type: point; color: #facc15; intensity: 1.45; distance: 18" position="0 5.4 0"></a-entity>
+      <a-entity light="type: point; color: #fde047; intensity: 1.1; distance: 14" position="5.2 3.2 0"></a-entity>
+
+      <!-- Walkable 18m x 18m Black-and-Gold Holodeck Grid Floor & Ceiling -->
+      <a-plane position="0 0 0" rotation="-90 0 0" width="18" height="18"
+        teleport-floor
+        procedural-material="kind: holodeck-grid; repeatX: 12; repeatY: 12; metalness: 0.25; roughness: 0.52; emissive: #ca8a04; emissiveIntensity: 0.14"></a-plane>
+      <a-plane position="0 7.5 0" rotation="90 0 0" width="18" height="18"
+        procedural-material="kind: holodeck-grid; repeatX: 12; repeatY: 12; metalness: 0.25; roughness: 0.55; emissive: #ca8a04; emissiveIntensity: 0.12"></a-plane>
+
+      <!-- Four Iconic Grid Walls (18m x 7.5m) -->
+      <a-box position="0 3.75 -9.0" width="18.2" height="7.5" depth="0.28"
+        procedural-material="kind: holodeck-grid; repeatX: 12; repeatY: 5; metalness: 0.25; roughness: 0.52; emissive: #ca8a04; emissiveIntensity: 0.14"></a-box>
+      <a-box position="0 3.75 9.0" width="18.2" height="7.5" depth="0.28"
+        procedural-material="kind: holodeck-grid; repeatX: 12; repeatY: 5; metalness: 0.25; roughness: 0.52; emissive: #ca8a04; emissiveIntensity: 0.14"></a-box>
+      <a-box position="-9.0 3.75 0" width="0.28" height="7.5" depth="18.2"
+        procedural-material="kind: holodeck-grid; repeatX: 12; repeatY: 5; metalness: 0.25; roughness: 0.52; emissive: #ca8a04; emissiveIntensity: 0.14"></a-box>
+      <a-box position="9.0 3.75 0" width="0.28" height="7.5" depth="18.2"
+        procedural-material="kind: holodeck-grid; repeatX: 12; repeatY: 5; metalness: 0.25; roughness: 0.52; emissive: #ca8a04; emissiveIntensity: 0.14"></a-box>
+
+      <!-- Glowing Perimeter Floor Accent Rails -->
+      <a-box position="0 0.02 -8.8" width="17.6" height="0.04" depth="0.08"
+        material="color: #facc15; emissive: #eab308; emissiveIntensity: 1.4"></a-box>
+      <a-box position="0 0.02 8.8" width="17.6" height="0.04" depth="0.08"
+        material="color: #facc15; emissive: #eab308; emissiveIntensity: 1.4"></a-box>
+      <a-box position="-8.8 0.02 0" width="0.08" height="0.04" depth="17.6"
+        material="color: #facc15; emissive: #eab308; emissiveIntensity: 1.4"></a-box>
+
+      <!-- Interactive Star Trek Holodeck Program Computer Arch (Front & Center on Arrival!) -->
+      <a-entity position="0.4 0 -1.6" rotation="0 62 0"
+        holodeck-terminal="activeProgram: grid"></a-entity>
+
+      <!-- Patrolling Holodeck Projection Calibration Drone -->
+      <a-entity position="-3.2 2.2 2.4"
+        ship-drone="name: Holo-Drone Prism; accent: #facc15; patrolAxis: circle; patrolRange: 3.4; height: 2.3; greeting: Holographic grid online, Captain! Choose Knights' Castle, Magic Forest, or Dragon's Cave at the computer arch."></a-entity>
+
+      <!-- East Bulkhead Airlock Door Back to Ship Corridor -->
+      <a-entity position="8.68 0 0" rotation="0 -90 0"
+        bulkhead-portal="target: corridor; from: holodeck; accent: #60a5fa"></a-entity>
+
+      <!-- Magnetic Teleport Waypoints -->
+      <a-entity position="7.1 0 0" teleport-pad="accent: #60a5fa"></a-entity>
+      <a-entity position="2.8 0 -0.4" teleport-pad="accent: #facc15; snapRadius: 1.25"></a-entity>
+      <a-entity position="-3.6 0 0" teleport-pad="accent: #facc15"></a-entity>
+    `;
+  }
+
+  // 2. MASSIVE MEDIEVAL FANTASY WORLD: KNIGHTS' CASTLE (92m x 92m = 8,464 m²)
+  if (program === 'castle') {
+    const castleBaseY = getHolodeckHeight('castle', 0, -26);
+    const controlY = getHolodeckHeight('castle', 14, 14);
+    const forestPortalY = getHolodeckHeight('castle', -26, 4);
+    const cavePortalY = getHolodeckHeight('castle', 26, -20);
+
+    const valleyTrees: Array<{ x: number; z: number; scale: number; tint: string }> = [
+      { x: -24, z: 18, scale: 2.1, tint: '#15803d' },
+      { x: -32, z: 10, scale: 2.3, tint: '#166534' },
+      { x: -30, z: -8, scale: 2.4, tint: '#15803d' },
+      { x: -25, z: -22, scale: 2.2, tint: '#16a34a' },
+      { x: -28, z: -34, scale: 2.5, tint: '#14532d' },
+      { x: -18, z: 24, scale: 1.9, tint: '#16a34a' },
+      { x: -12, z: 12, scale: 1.7, tint: '#22c55e' },
+      { x: 22, z: 22, scale: 2.0, tint: '#15803d' },
+      { x: 30, z: 10, scale: 2.3, tint: '#166534' },
+      { x: 26, z: -4, scale: 2.1, tint: '#15803d' },
+      { x: 32, z: -28, scale: 2.4, tint: '#14532d' },
+      { x: 18, z: -38, scale: 2.2, tint: '#166534' },
+      { x: -16, z: -40, scale: 2.1, tint: '#15803d' },
+      { x: 9, z: 26, scale: 1.85, tint: '#16a34a' },
+      { x: -9, z: 28, scale: 1.95, tint: '#15803d' },
+    ];
+    const treeHtml = valleyTrees
+      .map(
+        (tr) =>
+          `<a-entity position="${hPt('castle', tr.x, tr.z, -0.08)}" garden-tree="scale: ${tr.scale}; tint: ${tr.tint}"></a-entity>`
+      )
+      .join('\n      ');
+
+    return `
+      <!-- Golden Sunlit Medieval Valley Sky -->
+      <a-sky radius="165" procedural-material="kind: sky-castle; side: back"></a-sky>
+
+      <!-- Warm Medieval Daylight & Torch Lighting -->
+      <a-entity light="type: hemisphere; color: #dbeafe; groundColor: #2a3b1f; intensity: 1.05"></a-entity>
+      <a-entity light="type: directional; color: #fef3c7; intensity: 1.25" position="26 42 18"></a-entity>
+      <a-entity light="type: point; color: #fb923c; intensity: 2.2; distance: 26" position="0 ${(castleBaseY + 5.5).toFixed(2)} -24"></a-entity>
+      <a-entity light="type: point; color: #fde68a; intensity: 1.6; distance: 22" position="0 ${(castleBaseY + 4.5).toFixed(2)} -12"></a-entity>
+
+      <!-- Massive 92m x 92m Sculpted Medieval Valley Terrain (Freely Teleportable!) -->
+      <a-entity holo-terrain="program: castle" teleport-floor></a-entity>
+
+      <!-- Medieval Stone Castle Fortress, Towers, Moat, Drawbridge, Royal Throne & Feast Table -->
+      <a-entity medieval-castle-keep></a-entity>
+
+      <!-- Soaring 3D Animated Dragon Circling Overhead Above the Castle Keep -->
+      <a-entity holo-dragon="mode: flying; scale: 1.05; orbitRadius: 24; orbitHeight: 21; orbitSpeed: 0.24"></a-entity>
+
+      <!-- Valley Trees Framing the Castle Approaches -->
+      ${treeHtml}
+
+      <!-- Fantasy Castle Heroines: Dame Charlize Targaryen & Lady Keira Galadriel (4-Directional Billboards) -->
+      <a-entity position="${hPt('castle', -3.8, -3.5)}" crew-sprite="profileId: charlize; facing: 25"></a-entity>
+      <a-entity position="${hPt('castle', 3.6, -23.5)}" crew-sprite="profileId: keira; facing: -25"></a-entity>
+
+      <!-- SEATED MAGNETIC TELEPORT PADS: Sovereign's Golden Throne & Courtyard Feast Benches -->
+      <a-entity position="0 ${(castleBaseY + 0.94).toFixed(2)} -32.2" rotation="0 180 0"
+        teleport-pad="accent: #fde047; seat: true; seatOffsetY: 0.04; radius: 0.3; snapRadius: 1.25; useFaceYaw: true"></a-entity>
+      <a-entity position="-7.55 ${(castleBaseY + 0.45).toFixed(2)} -26.1" rotation="0 -90 0"
+        teleport-pad="accent: #f59e0b; seat: true; seatOffsetY: -0.34; radius: 0.24; snapRadius: 0.9; useFaceYaw: true"></a-entity>
+      <a-entity position="-7.55 ${(castleBaseY + 0.45).toFixed(2)} -23.9" rotation="0 -90 0"
+        teleport-pad="accent: #f59e0b; seat: true; seatOffsetY: -0.34; radius: 0.24; snapRadius: 0.9; useFaceYaw: true"></a-entity>
+      <a-entity position="-4.85 ${(castleBaseY + 0.45).toFixed(2)} -26.1" rotation="0 90 0"
+        teleport-pad="accent: #f59e0b; seat: true; seatOffsetY: -0.34; radius: 0.24; snapRadius: 0.9; useFaceYaw: true"></a-entity>
+      <a-entity position="-4.85 ${(castleBaseY + 0.45).toFixed(2)} -23.9" rotation="0 90 0"
+        teleport-pad="accent: #f59e0b; seat: true; seatOffsetY: -0.34; radius: 0.24; snapRadius: 0.9; useFaceYaw: true"></a-entity>
+
+      <!-- INTER-REALM PORTAL ARCHWAYS: Direct Travel to Magic Forest & Dragon's Cave -->
+      <a-entity position="-26 ${forestPortalY.toFixed(2)} 4" rotation="0 65 0"
+        holo-realm-portal="target: forest; from: castle; title: MAGIC FOREST; subtitle: Trail to the Tree of Light & fairy glade; accent: #34d399"></a-entity>
+      <a-entity position="26 ${cavePortalY.toFixed(2)} -20" rotation="0 -55 0"
+        holo-realm-portal="target: dragon_cave; from: castle; title: DRAGON'S CAVE; subtitle: Volcanic lair of the fire dragon Ignis; accent: #fb923c"></a-entity>
+
+      <!-- Always-Accessible Holodeck Program Terminal & Ship Corridor Exit Arch -->
+      <a-entity position="14 ${controlY.toFixed(2)} 14" rotation="0 -145 0">
+        <a-entity position="-1.55 0 0" holodeck-terminal="activeProgram: castle"></a-entity>
+        <a-entity position="1.55 0 0" bulkhead-portal="target: corridor; from: holodeck; accent: #60a5fa"></a-entity>
+      </a-entity>
+
+      <!-- Landmark Magnetic Teleport Waypoints -->
+      <a-entity position="${hPt('castle', 0, 12, 0.02)}" teleport-pad="accent: #ef4444; snapRadius: 1.35"></a-entity>
+      <a-entity position="${hPt('castle', 0, -8.5, 0.02)}" teleport-pad="accent: #f59e0b; snapRadius: 1.35"></a-entity>
+      <a-entity position="${hPt('castle', 0, -24.5, 0.02)}" teleport-pad="accent: #fde047; snapRadius: 1.45"></a-entity>
+      <a-entity position="${hPt('castle', 10.5, -1.5, 0.02)}" teleport-pad="accent: #ef4444; snapRadius: 1.3"></a-entity>
+      <a-entity position="${hPt('castle', 12.2, 11.8, 0.02)}" teleport-pad="accent: #facc15; snapRadius: 1.35"></a-entity>
+      <a-entity position="${hPt('castle', -23.0, 4.8, 0.02)}" teleport-pad="accent: #34d399; snapRadius: 1.45"></a-entity>
+      <a-entity position="${hPt('castle', 23.2, -18.2, 0.02)}" teleport-pad="accent: #fb923c; snapRadius: 1.45"></a-entity>
+    `;
+  }
+
+  // 3. MASSIVE ENCHANTED WOODLAND: MAGIC FOREST (92m x 92m = 8,464 m²)
+  if (program === 'forest') {
+    const treeCenterY = getHolodeckHeight('forest', 0, -5);
+    const controlY = getHolodeckHeight('forest', 14, 14);
+    const castlePortalY = getHolodeckHeight('forest', 28, 4);
+    const cavePortalY = getHolodeckHeight('forest', -26, -20);
+
+    const mushrooms: Array<{ x: number; z: number; scale: number; capColor: string }> = [
+      { x: -6.2, z: -2.2, scale: 1.35, capColor: '#a855f7' },
+      { x: -5.1, z: -10.4, scale: 1.15, capColor: '#22d3ee' },
+      { x: 6.4, z: -9.8, scale: 1.45, capColor: '#ec4899' },
+      { x: 8.8, z: -2.8, scale: 1.2, capColor: '#34d399' },
+      { x: -16.5, z: -1.5, scale: 1.6, capColor: '#a855f7' },
+      { x: -14.8, z: -12.6, scale: 1.3, capColor: '#22d3ee' },
+      { x: 4.5, z: 7.2, scale: 1.1, capColor: '#ec4899' },
+      { x: -6.8, z: 9.4, scale: 1.4, capColor: '#34d399' },
+      { x: 16.5, z: -8.5, scale: 1.55, capColor: '#a855f7' },
+      { x: -17.2, z: 9.5, scale: 1.25, capColor: '#22d3ee' },
+      { x: 12.2, z: -18.5, scale: 1.5, capColor: '#ec4899' },
+      { x: -9.5, z: -20.5, scale: 1.35, capColor: '#34d399' },
+    ];
+    const mushroomHtml = mushrooms
+      .map(
+        (m) =>
+          `<a-entity position="${hPt('forest', m.x, m.z, -0.04)}" giant-fairy-mushroom="scale: ${m.scale}; capColor: ${m.capColor}"></a-entity>`
+      )
+      .join('\n      ');
+
+    const forestTrees: Array<{ x: number; z: number; scale: number; tint: string }> = [
+      { x: -24, z: 16, scale: 2.3, tint: '#059669' },
+      { x: -14, z: 22, scale: 2.1, tint: '#10b981' },
+      { x: -6, z: 26, scale: 2.4, tint: '#047857' },
+      { x: 8, z: 25, scale: 2.2, tint: '#059669' },
+      { x: 24, z: 18, scale: 2.3, tint: '#047857' },
+      { x: 32, z: 12, scale: 2.5, tint: '#065f46' },
+      { x: 22, z: -6, scale: 2.1, tint: '#10b981' },
+      { x: 31, z: -12, scale: 2.4, tint: '#059669' },
+      { x: 24, z: -24, scale: 2.3, tint: '#047857' },
+      { x: 14, z: -28, scale: 2.5, tint: '#065f46' },
+      { x: 2, z: -26, scale: 2.2, tint: '#059669' },
+      { x: -10, z: -28, scale: 2.4, tint: '#047857' },
+      { x: -22, z: -32, scale: 2.5, tint: '#065f46' },
+      { x: -34, z: -12, scale: 2.3, tint: '#059669' },
+      { x: -28, z: 4, scale: 2.2, tint: '#10b981' },
+      { x: -33, z: 14, scale: 2.4, tint: '#047857' },
+      { x: 14, z: -14, scale: 1.85, tint: '#34d399' },
+      { x: -19, z: -10, scale: 1.95, tint: '#10b981' },
+      { x: 11, z: 4, scale: 1.75, tint: '#059669' },
+      { x: -12, z: 14, scale: 1.85, tint: '#10b981' },
+    ];
+    const forestTreeHtml = forestTrees
+      .map(
+        (tr) =>
+          `<a-entity position="${hPt('forest', tr.x, tr.z, -0.08)}" garden-tree="scale: ${tr.scale}; tint: ${tr.tint}"></a-entity>`
+      )
+      .join('\n      ');
+
+    const bench1Y = getHolodeckHeight('forest', 6.8, 3.6);
+    const bench2Y = getHolodeckHeight('forest', -5.4, 2.2);
+
+    return `
+      <!-- Enchanted Twilight Bioluminescent Forest Sky -->
+      <a-sky radius="165" procedural-material="kind: sky-forest; side: back"></a-sky>
+
+      <!-- Bioluminescent Twilight Moonlight & Fairy Glow Lighting -->
+      <a-entity light="type: hemisphere; color: #a7f3d0; groundColor: #13222b; intensity: 0.98"></a-entity>
+      <a-entity light="type: directional; color: #bae6fd; intensity: 0.78" position="-18 32 14"></a-entity>
+      <a-entity light="type: point; color: #34d399; intensity: 2.6; distance: 34" position="0 ${(treeCenterY + 9).toFixed(2)} -5"></a-entity>
+      <a-entity light="type: point; color: #a855f7; intensity: 1.9; distance: 26" position="-11.5 3.2 -5.5"></a-entity>
+      <a-entity light="type: point; color: #fde68a; intensity: 1.4; distance: 22" position="6 4 6"></a-entity>
+
+      <!-- Massive 92m x 92m Sculpted Woodland Glade Terrain (Freely Teleportable!) -->
+      <a-entity holo-terrain="program: forest" teleport-floor></a-entity>
+
+      <!-- Shimmering Bioluminescent Fairy Reflecting Pool -->
+      <a-circle position="-11.5 -0.14 -5.5" rotation="-90 0 0" radius="6.35" segments="36"
+        material="color: #22d3ee; emissive: #0e7490; emissiveIntensity: 0.75; opacity: 0.78; transparent: true; roughness: 0.14; metalness: 0.35"></a-circle>
+
+      <!-- 22m Bioluminescent Ancient Spirit Tree (Tree of Light) -->
+      <a-entity position="0 ${treeCenterY.toFixed(2)} -5" magic-spirit-tree></a-entity>
+
+      <!-- 36 Animated Winged Fairies & 110 Golden Forest Fireflies -->
+      <a-entity fairy-swarm="count: 36"></a-entity>
+      <a-entity garden-fireflies="count: 110; spreadX: 52; spreadZ: 52"></a-entity>
+
+      <!-- Glowing Giant Fairy Mushrooms & Enchanted Woodland Canopy -->
+      ${mushroomHtml}
+      ${forestTreeHtml}
+
+      <!-- Woodland Fairy Guardian Emma Fey (4-Directional Billboard) -->
+      <a-entity position="${hPt('forest', 4.4, -1.2)}" crew-sprite="profileId: emma; facing: -35"></a-entity>
+
+      <!-- Mossy Woodland Rest Benches with Seated Magnetic Teleport Pads -->
+      <a-entity position="6.8 ${bench1Y.toFixed(2)} 3.6" rotation="0 42 0">
+        <a-box position="0 0.38 0" width="2.5" height="0.14" depth="0.64"
+          material="color: #4d3826; roughness: 0.85"></a-box>
+        <a-box position="-0.95 0.19 0" width="0.22" height="0.38" depth="0.52"
+          material="color: #2c4a38; roughness: 0.9"></a-box>
+        <a-box position="0.95 0.19 0" width="0.22" height="0.38" depth="0.52"
+          material="color: #2c4a38; roughness: 0.9"></a-box>
+        <a-entity position="-0.6 0.46 0" rotation="0 0 0"
+          teleport-pad="accent: #34d399; seat: true; seatOffsetY: -0.34; radius: 0.25; snapRadius: 0.95; useFaceYaw: true"></a-entity>
+        <a-entity position="0.6 0.46 0" rotation="0 0 0"
+          teleport-pad="accent: #34d399; seat: true; seatOffsetY: -0.34; radius: 0.25; snapRadius: 0.95; useFaceYaw: true"></a-entity>
+      </a-entity>
+
+      <a-entity position="-5.4 ${bench2Y.toFixed(2)} 2.2" rotation="0 -52 0">
+        <a-box position="0 0.38 0" width="2.4" height="0.14" depth="0.62"
+          material="color: #4d3826; roughness: 0.85"></a-box>
+        <a-box position="-0.9 0.19 0" width="0.22" height="0.38" depth="0.5"
+          material="color: #2c4a38; roughness: 0.9"></a-box>
+        <a-box position="0.9 0.19 0" width="0.22" height="0.38" depth="0.5"
+          material="color: #2c4a38; roughness: 0.9"></a-box>
+        <a-entity position="-0.56 0.46 0" rotation="0 0 0"
+          teleport-pad="accent: #22d3ee; seat: true; seatOffsetY: -0.34; radius: 0.25; snapRadius: 0.95; useFaceYaw: true"></a-entity>
+        <a-entity position="0.56 0.46 0" rotation="0 0 0"
+          teleport-pad="accent: #22d3ee; seat: true; seatOffsetY: -0.34; radius: 0.25; snapRadius: 0.95; useFaceYaw: true"></a-entity>
+      </a-entity>
+
+      <!-- INTER-REALM PORTAL ARCHWAYS: Direct Travel to Castle & Dragon's Cave -->
+      <a-entity position="28 ${castlePortalY.toFixed(2)} 4" rotation="0 -72 0"
+        holo-realm-portal="target: castle; from: forest; title: KNIGHTS' CASTLE; subtitle: Medieval fortress & sunlit valley; accent: #ef4444"></a-entity>
+      <a-entity position="-26 ${cavePortalY.toFixed(2)} -20" rotation="0 52 0"
+        holo-realm-portal="target: dragon_cave; from: forest; title: DRAGON'S CAVE; subtitle: Volcanic grotto of Ignis; accent: #fb923c"></a-entity>
+
+      <!-- Always-Accessible Holodeck Program Terminal & Ship Corridor Exit Arch -->
+      <a-entity position="14 ${controlY.toFixed(2)} 14" rotation="0 -145 0">
+        <a-entity position="-1.55 0 0" holodeck-terminal="activeProgram: forest"></a-entity>
+        <a-entity position="1.55 0 0" bulkhead-portal="target: corridor; from: holodeck; accent: #60a5fa"></a-entity>
+      </a-entity>
+
+      <!-- Landmark Magnetic Teleport Waypoints -->
+      <a-entity position="${hPt('forest', 0, 12.5, 0.02)}" teleport-pad="accent: #34d399; snapRadius: 1.35"></a-entity>
+      <a-entity position="${hPt('forest', 0, 2.2, 0.02)}" teleport-pad="accent: #fde047; snapRadius: 1.35"></a-entity>
+      <a-entity position="${hPt('forest', -4.2, -5.5, 0.02)}" teleport-pad="accent: #22d3ee; snapRadius: 1.35"></a-entity>
+      <a-entity position="${hPt('forest', 12.2, 11.8, 0.02)}" teleport-pad="accent: #facc15; snapRadius: 1.35"></a-entity>
+      <a-entity position="${hPt('forest', 25.0, 4.6, 0.02)}" teleport-pad="accent: #ef4444; snapRadius: 1.45"></a-entity>
+      <a-entity position="${hPt('forest', -23.2, -18.0, 0.02)}" teleport-pad="accent: #fb923c; snapRadius: 1.45"></a-entity>
+    `;
+  }
+
+  // 4. VOLCANIC BASALT CAVERN: DRAGON'S CAVE (84m x 84m x 24m)
+  const dragonHoardY = getHolodeckHeight('dragon_cave', 0, -17);
+  const stoneThroneY = getHolodeckHeight('dragon_cave', 8.5, -4.5);
+  const castlePortalY = getHolodeckHeight('dragon_cave', -22, 20);
+  const forestPortalY = getHolodeckHeight('dragon_cave', 22, 20);
+  const controlY = getHolodeckHeight('dragon_cave', 0, 28.5);
+
+  return `
+    <!-- Volcanic Magma Cavern Sky -->
+    <a-sky radius="155" procedural-material="kind: sky-cavern; side: back"></a-sky>
+
+    <!-- Dramatic Volcanic Firelight & Lava Under-Glow -->
+    <a-entity light="type: hemisphere; color: #fdba74; groundColor: #450a0a; intensity: 0.9"></a-entity>
+    <a-entity light="type: point; color: #fb923c; intensity: 3.2; distance: 38" position="0 ${(dragonHoardY + 7.5).toFixed(2)} -15"></a-entity>
+    <a-entity light="type: point; color: #f97316; intensity: 2.3; distance: 30" position="-14 4.5 2"></a-entity>
+    <a-entity light="type: point; color: #f97316; intensity: 2.3; distance: 30" position="14 4.5 2"></a-entity>
+    <a-entity light="type: point; color: #facc15; intensity: 1.7; distance: 26" position="0 5.5 22"></a-entity>
+
+    <!-- Massive 84m x 84m Sculpted Basalt Causeway & Cavern Floor (Freely Teleportable!) -->
+    <a-entity holo-terrain="program: dragon_cave" teleport-floor></a-entity>
+
+    <!-- Volcanic Dome Vault, Stalactites, Glowing Crystals, Animated Lava Sea, Embers & Stone Throne -->
+    <a-entity lava-cavern-env></a-entity>
+
+    <!-- Colossal Animated 3D Fire Dragon IGNIS Perched on Golden Hoard (Clickable for Roar & Fire Breath!) -->
+    <a-entity position="0 ${dragonHoardY.toFixed(2)} -17"
+      holo-dragon="mode: perched; scale: 1.35"></a-entity>
+
+    <!-- Second Fire Drake Gliding High Under the Stalactite Vault -->
+    <a-entity holo-dragon="mode: flying; scale: 0.52; orbitRadius: 17; orbitHeight: 15.2; orbitSpeed: 0.34"></a-entity>
+
+    <!-- Flame Sorceress Anya Yennefer (4-Directional Billboard) -->
+    <a-entity position="${hPt('dragon_cave', -6.2, -5.8)}" crew-sprite="profileId: anya; facing: 35"></a-entity>
+
+    <!-- SEATED MAGNETIC TELEPORT PAD on Carved Stone Dragon-Watcher Throne -->
+    <a-entity position="8.5 ${(stoneThroneY + 0.58).toFixed(2)} -4.5" rotation="0 37 0"
+      teleport-pad="accent: #fb923c; seat: true; seatOffsetY: -0.24; radius: 0.28; snapRadius: 1.15; useFaceYaw: true"></a-entity>
+
+    <!-- INTER-REALM PORTAL ARCHWAYS: Direct Travel Back to Castle & Magic Forest -->
+    <a-entity position="-22 ${castlePortalY.toFixed(2)} 20" rotation="0 35 0"
+      holo-realm-portal="target: castle; from: dragon_cave; title: KNIGHTS' CASTLE; subtitle: Return to the sunlit castle valley; accent: #ef4444"></a-entity>
+    <a-entity position="22 ${forestPortalY.toFixed(2)} 20" rotation="0 -35 0"
+      holo-realm-portal="target: forest; from: dragon_cave; title: MAGIC FOREST; subtitle: Step toward the Tree of Light & fairies; accent: #34d399"></a-entity>
+
+    <!-- Always-Accessible Holodeck Program Terminal & Ship Corridor Exit Arch -->
+    <a-entity position="0 ${controlY.toFixed(2)} 28.5" rotation="0 180 0">
+      <a-entity position="-1.55 0 0" holodeck-terminal="activeProgram: dragon_cave"></a-entity>
+      <a-entity position="1.55 0 0" bulkhead-portal="target: corridor; from: holodeck; accent: #60a5fa"></a-entity>
+    </a-entity>
+
+    <!-- Landmark Magnetic Teleport Waypoints Along the Basalt Bridge & Cavern Overlook -->
+    <a-entity position="${hPt('dragon_cave', 0, 20, 0.02)}" teleport-pad="accent: #fb923c; snapRadius: 1.35"></a-entity>
+    <a-entity position="${hPt('dragon_cave', 0, 8, 0.02)}" teleport-pad="accent: #f97316; snapRadius: 1.35"></a-entity>
+    <a-entity position="${hPt('dragon_cave', 0, -4.5, 0.02)}" teleport-pad="accent: #fde047; snapRadius: 1.45"></a-entity>
+    <a-entity position="${hPt('dragon_cave', 0, 26.2, 0.02)}" teleport-pad="accent: #facc15; snapRadius: 1.35"></a-entity>
+    <a-entity position="${hPt('dragon_cave', -19.5, 18.2, 0.02)}" teleport-pad="accent: #ef4444; snapRadius: 1.45"></a-entity>
+    <a-entity position="${hPt('dragon_cave', 19.5, 18.2, 0.02)}" teleport-pad="accent: #34d399; snapRadius: 1.45"></a-entity>
+  `;
+}
+
+export function buildRoomContentMarkup(roomId: RoomId, holodeckProgram?: HolodeckProgramId): string {
   switch (roomId) {
     case 'bridge':
       return buildBridgeRoom();
@@ -830,6 +1178,8 @@ export function buildRoomContentMarkup(roomId: RoomId): string {
       return buildCorridorRoom();
     case 'hydroponics':
       return buildHydroponicsRoom();
+    case 'holodeck':
+      return buildHolodeckRoom(holodeckProgram || getActiveHolodeckProgram());
     case 'observatory':
       return buildObservatoryRoom();
     case 'lounge':
@@ -844,7 +1194,13 @@ export function buildRoomContentMarkup(roomId: RoomId): string {
 }
 
 export function buildPersistentSceneMarkup(initialRoom: RoomId, spawn: SpawnPoint): string {
-  const fog = ROOM_FOG[initialRoom];
+  const fog =
+    initialRoom === 'holodeck'
+      ? {
+          color: HOLODECK_PROGRAMS[getActiveHolodeckProgram()].fogColor,
+          density: HOLODECK_PROGRAMS[getActiveHolodeckProgram()].fogDensity,
+        }
+      : ROOM_FOG[initialRoom];
   return `
     <a-scene
       id="shipScene"

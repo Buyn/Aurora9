@@ -79,6 +79,7 @@ class ShipAudioEngine {
       bridge: { f1: 54, f2: 81.2, level: 0.22 },
       corridor: { f1: 48, f2: 72.5, level: 0.2 },
       hydroponics: { f1: 46, f2: 118.0, level: 0.14 },
+      holodeck: { f1: 60, f2: 120.4, level: 0.16 },
       observatory: { f1: 44, f2: 110.0, level: 0.14 },
       lounge: { f1: 52, f2: 104.0, level: 0.15 },
       cryobay: { f1: 58, f2: 87.3, level: 0.16 },
@@ -89,6 +90,21 @@ class ShipAudioEngine {
     this.droneOsc1.frequency.setTargetAtTime(p.f1, now, 0.3);
     this.droneOsc2.frequency.setTargetAtTime(p.f2, now, 0.3);
     this.droneGain.gain.setTargetAtTime(p.level, now, 0.3);
+  }
+
+  public setHolodeckProgram(program: 'grid' | 'castle' | 'forest' | 'dragon_cave') {
+    if (!this.ctx || !this.droneOsc1 || !this.droneOsc2 || !this.droneGain || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const map = {
+      grid: { f1: 60, f2: 120.4, level: 0.16 },
+      castle: { f1: 55, f2: 110.0, level: 0.12 },
+      forest: { f1: 73.4, f2: 146.8, level: 0.13 },
+      dragon_cave: { f1: 36, f2: 54.5, level: 0.3 },
+    };
+    const p = map[program] || map.grid;
+    this.droneOsc1.frequency.setTargetAtTime(p.f1, now, 0.4);
+    this.droneOsc2.frequency.setTargetAtTime(p.f2, now, 0.4);
+    this.droneGain.gain.setTargetAtTime(p.level, now, 0.4);
   }
 
   public setReactorPitch(multiplier: number) {
@@ -167,6 +183,82 @@ class ShipAudioEngine {
     gain.connect(this.masterGain);
     osc.start(now);
     osc.stop(now + 0.06);
+  }
+
+  public playMagicPortal() {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+
+    const now = ctx.currentTime;
+    const notes = [392, 493.88, 587.33, 783.99];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.065);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.12, now + idx * 0.065 + 0.28);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.065);
+      gain.gain.linearRampToValueAtTime(0.18, now + idx * 0.065 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.065 + 0.36);
+      osc.connect(gain);
+      gain.connect(this.masterGain!);
+      osc.start(now + idx * 0.065);
+      osc.stop(now + idx * 0.065 + 0.38);
+    });
+  }
+
+  public playDragonRoar() {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+
+    const now = ctx.currentTime;
+    // Deep resonant growl oscillator
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(118, now);
+    osc.frequency.exponentialRampToValueAtTime(74, now + 0.45);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 1.35);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(520, now);
+    filter.frequency.exponentialRampToValueAtTime(190, now + 1.35);
+
+    gain.gain.setValueAtTime(0.01, now);
+    gain.gain.linearRampToValueAtTime(0.36, now + 0.14);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 1.45);
+
+    // Fiery breath noise rush
+    const bufferSize = Math.floor(ctx.sampleRate * 1.2);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(680, now);
+    bp.frequency.exponentialRampToValueAtTime(280, now + 1.15);
+    bp.Q.value = 1.1;
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.28, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+
+    noise.connect(bp);
+    bp.connect(nGain);
+    nGain.connect(this.masterGain);
+    noise.start(now);
   }
 
   public playLockedTone() {
